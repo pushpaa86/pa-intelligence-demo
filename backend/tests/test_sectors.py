@@ -127,3 +127,14 @@ def test_monthly_figures_are_refused_clearly():
     csv = "month,team,calls\n2026-01-01,A,5\n2026-02-01,A,6\n2026-03-01,A,7\n"
     r = client.post("/data/upload", json={"name": "m.csv", "csv": csv})
     assert r.status_code == 422 and "weekly or daily" in r.json()["detail"]
+
+
+def test_better_recording_is_not_a_fall():
+    rows = [(d, a, n) for i, d in enumerate(["10-05", "10-12", "10-19", "10-26", "11-02", "11-09", "11-16", "11-23"])
+            for a, n in (("North", 50), ("South", 40 if i < 4 else 60), ("Area not recorded", 20 if i < 3 else 0)) if n]
+    csv = "week,service,area,trips\n" + "".join(f"2026-{d},Ride,{a},{n}\n" for d, a, n in rows)
+    client.post("/data/upload", json={"name": "t.csv", "csv": csv})
+    r = client.get("/manager/review").json()
+    assert r["pick"]["region"] == "South" and r["counts"]["urgent"] == 0
+    assert "7% of trips had no name or place recorded" in r["reason"] and "better recording" in r["reason"]
+    assert "not recorded" not in str(client.get("/analysis/items").json())

@@ -9,8 +9,8 @@ from datetime import date, timedelta
 import pandas as pd
 
 from app import web
-from app.agents import operations, sector, voice
-from app.agents.checker import check
+from app.agents import analyst, operations, sector, voice
+from app.agents.checker import check, check_report
 from app.agents.forecaster import forecast_next_period
 from app.agents.llm import with_backup
 from app.agents.manager import review
@@ -71,6 +71,16 @@ def health():
     pick = review(table, m)["pick"]
     return pick and pick["product"] == "Hearing" and pick["status"] == "urgent", \
         "Waiting times were made to rise at the Hearing clinic. The team knew that a rise is bad news."
+
+
+def finished_report():
+    _, table, m = _table(_shop_file(), "sales")
+    page = analyst.write(table, table, m, forecast_next_period([]), None, [])
+    rows = [{**r, "date": r["date"].date()} for r in table.to_dict("records")]
+    good = check_report(page, rows, m)["passed"]
+    page["tiles"][0]["change"] += 1
+    return good and page["totals"]["now"] == 9220 and page["moves"][0]["name"] == "Mugs, UK" and not check_report(page, rows, m)["passed"], \
+        "Pushpanjali's report gave the right total, and a wrong number put in on purpose was stopped."
 
 
 def calm():
@@ -142,6 +152,7 @@ def official_figures():
 
 
 CHECKS = [("Finds a fall in shop sales", shop), ("Finds cancelled trips", transport), ("Finds longer waiting times", health),
+          ("Finished report is right", finished_report),
           ("Stays quiet when nothing changed", calm), ("Forecasts known patterns", forecasts), ("Catches a false number", false_number),
           ("Reads plain reviews", reviews), ("Refuses broken files", broken_files), ("Hides personal details", private_details),
           ("Keeps private figures inside", private_data), ("Official figures are reachable", official_figures)]

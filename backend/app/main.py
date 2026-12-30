@@ -12,7 +12,7 @@ from app.agents.llm import has_key
 from app.demo import read_only
 from app.importer import NoData
 from app.rooms import RoomMiddleware
-from app.routers import analysis, data, manager, quality, research, specialists, team
+from app.routers import analysis, analyst, data, manager, quality, research, specialists, team
 from app.seed import seed_if_empty
 
 
@@ -54,6 +54,7 @@ app.include_router(manager.router)
 app.include_router(data.router)
 app.include_router(specialists.router)
 app.include_router(research.router)
+app.include_router(analyst.router)
 app.include_router(quality.router)
 
 

@@ -23,6 +23,8 @@ TEAM = [
      "must_not": "Pass a figure it cannot trace", "uses_ai": False},
     {"id": "decision", "name": "Nirnaya", "title": "Decision", "job": "Recommends one next step",
      "must_not": "Act on its own; a person decides", "uses_ai": True},
+    {"id": "analyst", "name": "Pushpanjali", "title": "Senior Data Analyst", "job": "Turns the team's checked work into a one-page report and dashboard",
+     "must_not": "Change or make up figures, hide bad news or send a report to anyone", "uses_ai": False},
     {"id": "marketer", "name": "Prachar", "title": "Marketing", "job": "Suggests one free action a week and checks if it worked",
      "must_not": "Post, message or spend; you do that", "uses_ai": False},
     {"id": "operations", "name": "Gati", "title": "Operations", "job": "Finds where trips are cancelled or late and suggests one check a week",

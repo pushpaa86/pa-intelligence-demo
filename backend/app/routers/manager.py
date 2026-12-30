@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.agents.manager import label, report, review
-from app.data_pipeline import weekly_table
+from app.data_pipeline import unnamed_note, weekly_table
 from app.importer import context
 from app.team import record
 
@@ -13,7 +13,11 @@ router = APIRouter(prefix="/manager", tags=["manager"])
 def review_all():
     """Checks everything and picks the one the team should look at first."""
     m = context()["measure"]
-    return record("manager", f"Checked all {m['name'].lower()}", lambda: review(weekly_table(m["key"]), m, context().get("leave_out")))
+
+    def work():
+        out = review(weekly_table(m["key"]), m, context().get("leave_out"))
+        return {**out, "reason": out["reason"] + unnamed_note(m["key"], m["name"])}
+    return record("manager", f"Checked all {m['name'].lower()}", work)
 
 
 class ReportIn(BaseModel):

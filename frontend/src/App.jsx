@@ -4,6 +4,7 @@ import DailyLog from './DailyLog.jsx'
 import DataBar from './DataBar.jsx'
 import ActionCard from './ActionCard.jsx'
 import QualityFloor from './QualityFloor.jsx'
+import Report from './Report.jsx'
 import ResearchFloor from './ResearchFloor.jsx'
 import Scene from './Scene.jsx'
 import Welcome from './Welcome.jsx'
@@ -11,7 +12,7 @@ import { SeasonNote, SectorNote, VoiceNote } from './ResearchNotes.jsx'
 import { createOffice } from './officeScene.js'
 
 const IDLE = { status: 'idle', data: null }
-const START = { manager: IDLE, data: IDLE, investigator: IDLE, forecaster: IDLE, checker: IDLE, decision: IDLE, marketer: IDLE, operations: IDLE }
+const START = { manager: IDLE, data: IDLE, investigator: IDLE, forecaster: IDLE, checker: IDLE, decision: IDLE, marketer: IDLE, operations: IDLE, analyst: IDLE }
 const MIN_VISIBLE_MS = 1400 // replies can take milliseconds; hold each step long enough to see
 
 // A figure the way a person would write it: £1,234, 48 trips, 18.2 days.
@@ -172,13 +173,14 @@ function Office({ room, demo, running, setRunning, onRooms }) {
   // Netra checks everything, then gives the team the most urgent one.
   async function review() {
     await start(async (floor) => {
+      let checked
       const found = await work('manager', 'Checking everything', (d) => (!d.pick ? 'Nothing big enough' : d.pick.status === 'better' ? 'Good news to study!' : 'Found one!'),
         () => call('/manager/review'))
       if (found.pick) {
         const { region, product } = found.pick
         setTask(JSON.stringify([region, product]))
         await floor.handOff('manager', 'data')
-        await solve(floor, region, product)
+        checked = await solve(floor, region, product)
       }
       if (hasSteps) {
         await floor.handOff('manager', 'marketer')
@@ -188,7 +190,17 @@ function Office({ room, demo, running, setRunning, onRooms }) {
         await floor.handOff('manager', 'operations')
         await work('operations', 'Checking cancelled and late', () => 'One thing to check!', () => call('/specialist/operations/plan'))
       }
+      await finish(floor, checked)
     })
+  }
+
+  // Last of all, the analyst turns the checked work into one page.
+  async function finish(floor, found = {}) {
+    if (!team.analyst) return
+    await floor.handOff('manager', 'analyst')
+    await work('analyst', 'Finishing the report', () => 'Report is ready!', () => call('/analyst/report', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(found),
+    }))
   }
 
   // The person agrees to an action, or says how it went.
@@ -276,6 +288,7 @@ function Office({ room, demo, running, setRunning, onRooms }) {
     setAgents((a) => ({ ...a, manager: { status: 'done', data: { ...a.manager.data, report } } }))
     floor.done('manager', 'Report ready!')
     askResearch(query)
+    return { region, product, investigation, decision }
   }
 
   // The research floor adds what was happening outside. The team does not wait for it.
@@ -289,7 +302,7 @@ function Office({ room, demo, running, setRunning, onRooms }) {
 
   const runTask = () => {
     const [region, product] = JSON.parse(task)
-    return start((floor) => solve(floor, region, product))
+    return start(async (floor) => finish(floor, await solve(floor, region, product)))
   }
 
   const who = (id, fallback) => ({
@@ -320,6 +333,8 @@ function Office({ room, demo, running, setRunning, onRooms }) {
       {error && <p className="error" role="alert">{error}</p>}
 
       <Scene canvas={canvas} office={office} view={floor} label="Virtual office." />
+
+      {team.analyst && <Report person={team.analyst} state={agents.analyst} show={show} />}
 
       <div className="cards">
         <AgentCard {...who('manager', 'Manager')}>

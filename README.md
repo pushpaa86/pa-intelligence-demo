@@ -1,6 +1,6 @@
 # PA Intelligence
 
-**A team of 12 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
+**A team of 13 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
 
 ![The agents working through a review](docs/images/review.gif)
 
@@ -14,7 +14,7 @@ This project does the work of a first-line analyst, and one agent's only job is 
 
 1. **Upload** a CSV or Excel file, daily or weekly. The app works out the kind of business.
 2. **Netra**, the manager, checks every item and picks the one that matters most.
-3. **The team** finds where and when it changed, forecasts next week, checks the figures and recommends one step.
+3. **The team** finds where and when it changed, forecasts next week, checks the figures and recommends one step. The senior data analyst puts it on one page with four numbers and two charts, ready to save as a PDF.
 4. **The research floor** adds holidays, weather, official UK figures and customer reviews.
 5. **You decide.** The agents never act on their own.
 
@@ -40,6 +40,7 @@ This project does the work of a first-line analyst, and one agent's only job is 
 | Bhavi | Forecaster: tests five methods on past weeks, uses the best | Claim high confidence on a short history |
 | Satya | Checker: traces every figure to the data | Pass a figure it cannot trace |
 | Nirnaya | Decision: one next step | Act on its own |
+| Pushpanjali | Senior data analyst: a one-page report and dashboard | Release a page with a figure that does not match the data |
 | Prachar | Marketing: the step where a website loses people | Post, message or spend |
 | Gati | Operations: cancelled and late trips | Contact anyone or blame a person |
 | Ritu | Season and events: holidays, festivals, weather | Say an event caused the change |

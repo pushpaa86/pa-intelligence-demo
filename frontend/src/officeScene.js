@@ -15,6 +15,7 @@ const CAST = {
   decision: { x: 314, y: 208, skin: '#c08358', hair: '#1c1413', top: '#d1495b', trim: '#ffd7dc', style: 'long' },
   marketer: { x: 432, y: 208, skin: '#a9704a', hair: '#1d1517', top: '#ef7d32', trim: '#ffe3c9', style: 'short' },
   operations: { x: 432, y: 114, skin: '#9c6340', hair: '#17110f', top: '#5b6ee1', trim: '#dfe3ff', style: 'short', glasses: true },
+  analyst: { x: 432, y: 208, skin: '#b9794f', hair: '#1c1413', top: '#a8326e', trim: '#f4d58a', style: 'long', glasses: true },
   season: { x: 70, y: 208, skin: '#c08358', hair: '#2a1b18', top: '#2f9e63', trim: '#f4d58a', style: 'plait' },
   voice: { x: 192, y: 208, skin: '#a86f48', hair: '#1f1715', top: '#c94f7c', trim: '#ffd7e6', style: 'long' },
   sector: { x: 314, y: 208, skin: '#8f5c3b', hair: '#17110f', top: '#3b5fa8', trim: '#d6e4ff', style: 'short', beard: true, glasses: true },
@@ -35,6 +36,13 @@ const SPOTS = [
 
 // Each floor has its own wall colours: top and bottom.
 const WALLS = { 1: ['#dff0ee', '#c5e0dc'], 2: ['#e4f1d9', '#cbe2b8'], 3: ['#dfe6f7', '#c3cfec'], 4: ['#f7e6cf', '#ecd0a8'], 5: ['#e9e2f5', '#d3c6ea'], 6: ['#f5dfe3', '#ebc3cb'] }
+
+// Eight desks, or ten narrower ones when the team is bigger. The analyst takes whichever end desk is free.
+function seat(id, team) {
+  const { x, y } = CAST[id], wide = team.length > 8
+  if (id === 'analyst' && !wide) return { x, y: team.includes('marketer') ? 114 : 208 }
+  return { x: !wide ? x : id === 'analyst' ? 428 : { 70: 52, 192: 146, 314: 240, 432: 334 }[x], y }
+}
 
 const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 
@@ -130,8 +138,9 @@ function drawRoom(c, team, number) {
     for (let row = 0; row < 4; row++) { r('#17223b', x - 18, 78 + row * 11, 36, 8); for (let i = 0; i < 5; i++) r((i * 3 + row) % 7 ? '#8ff0c4' : '#ffd968', x - 15 + i * 6, 81 + row * 11, 3, 2) }
   }
   if (team.includes('tester')) { [70, 192, 314, 432].forEach(rack); shelf(188, 314); shelf(188, 70); shelf(188) } else {
-    if (!team.includes('operations')) shelf(94)
-    if (!team.includes('marketer')) shelf(188)
+    const taken = team.map((id) => seat(id, team)).filter((s) => s.x > 400).map((s) => s.y)
+    if (!taken.includes(114)) shelf(94)
+    if (!taken.includes(208)) shelf(188)
   }
 
   lift(r, 0)
@@ -228,6 +237,7 @@ function drawDesk(c, a, id, t) {
   else if (id === 'forecaster') { r('#fff', x + 58, y - 9, 13, 10); ['#1aa3ad', '#e0a020', '#d1495b'].forEach((b, i) => r(b, x + 60 + i * 3, y - 2 - i * 2, 2, 2 + i * 2)) }
   else if (id === 'operations') { r('#ffd968', x + 58, y - 4, 13, 4); r('#ffd968', x + 61, y - 7, 7, 3); r('#34243f', x + 60, y, 3, 1); r('#34243f', x + 66, y, 3, 1) }
   else if (id === 'marketer') { r('#ef7d32', x + 60, y - 7, 3, 6); r('#ffb27a', x + 63, y - 9, 5, 10); r('#34243f', x + 61, y - 1, 2, 3) }
+  else if (id === 'analyst') { r('#34243f', x + 56, y - 12, 16, 12); r('#fff', x + 57, y - 11, 14, 10); ['#2a78d6', '#e34948', '#2a78d6', '#2a78d6'].forEach((b, i) => r(b, x + 58 + i * 3, y - 3 - [3, 2, 5, 6][i], 2, [4, 3, 6, 7][i])) }
   else if (id === 'season') { r('#ffd968', x + 59, y - 8, 8, 8); r('#fff', x + 63, y - 4, 9, 5) }
   else if (id === 'voice') { r('#fff', x + 57, y - 9, 13, 8); r('#fff', x + 60, y - 1, 3, 2); r('#c94f7c', x + 60, y - 7, 7, 1); r('#c94f7c', x + 60, y - 4, 5, 1) }
   else if (id === 'tester') { r('#fff', x + 58, y - 9, 11, 11); r('#2f9e63', x + 60, y - 7, 2, 2); r('#2f9e63', x + 60, y - 3, 2, 2); r('#9aa3b8', x + 63, y - 7, 5, 1); r('#9aa3b8', x + 63, y - 3, 5, 1) }
@@ -241,7 +251,7 @@ export function createOffice(canvas, team, onFloor, sign = {}) {
   const room = makeCanvas(W * K, 2 * H * K), rc = room.getContext('2d')
   rc.scale(K, K); drawRoom(rc, team, sign.floor); rc.translate(0, H); drawBreakFloor(rc)
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const agents = Object.fromEntries(Object.entries(CAST).filter(([id]) => team.includes(id)).map(([id, a]) =>
+  const agents = Object.fromEntries(Object.entries(CAST).filter(([id]) => team.includes(id)).map(([id, look]) => [id, { ...look, ...seat(id, team) }]).map(([id, a]) =>
     [id, { ...a, id, name: '', state: 'idle', speech: '', until: 0, px: a.x, py: a.y, path: [], jobs: [], away: false, spot: null, item: null }]))
   let board = null, boardUntil = 0, last = performance.now(), raf = 0
   const WIDE = { x: W / 2, y: H / 2, z: 1, light: 0 }
@@ -431,7 +441,8 @@ export function createOffice(canvas, team, onFloor, sign = {}) {
     list.forEach((a) => {
       c.fillStyle = '#fff8ec'; c.beginPath(); c.roundRect(a.x - 32, a.y + 0.5, 64, 15, 2); c.fill()
       c.fillStyle = a.top; c.fillRect(a.x - 32, a.y + 14, 64, 1.5)
-      text(a.name, a.x, a.y + 7.5, size, '#34243f')
+      c.font = `700 ${size}px ${FONT}`
+      text(a.name, a.x, a.y + 7.5, Math.min(size, (size * 60) / c.measureText(a.name).width), '#34243f') // long names shrink to fit
     })
     list.forEach((a) => { if (a.speech && (a.state === 'working' || now < a.until)) bubble(a, Math.min(size, 11)) })
     spotlight()

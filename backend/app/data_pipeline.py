@@ -5,6 +5,8 @@ Column names are the same for every sector: `product` is the thing being compare
 `count` is the units or trips behind a money figure.
 """
 
+import re
+
 import pandas as pd
 from sqlalchemy.orm import Session
 
@@ -39,10 +41,45 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.astype({"value": float, "count": float})
 
 
+_UNKNOWN = re.compile(r"(^|.*\b)(not recorded|not known|not given|not set|unknown|unassigned|unspecified|missing|blank|n/?a|tbc)$", re.I)
+
+
+def _unnamed(df: pd.DataFrame) -> pd.Series:
+    """Rows filed under "unknown". Fewer of them means better recording, not lost business."""
+    bad = {n for n in {*df["region"], *df["product"]} if _UNKNOWN.fullmatch(str(n).strip())}
+    return df["region"].isin(bad) | df["product"].isin(bad)
+
+
+def unnamed_note(measure: str, name: str) -> str:
+    """What was left out because nobody wrote down where it belongs."""
+    df = clean(load_records(measure))
+    if df.empty:
+        return ""
+    df = df[df["date"] > df["date"].max() - pd.Timedelta(weeks=WINDOW_WEEKS)]
+    bad = df[_unnamed(df) & (df["value"] > 0)]
+    if bad.empty:
+        return ""
+    share = bad["value"].sum() / df["value"].sum() * 100
+    last, end = bad["date"].max(), df["date"].max()
+    note = f" {'Under 1' if share < 1 else round(share)}% of {name.lower()} had no name or place recorded, so I left them out."
+    if end - last >= pd.Timedelta(weeks=PERIOD_WEEKS):
+        note += " They stop in the latest weeks, so part of a rise elsewhere may only be better recording."
+    return note
+
+
+def all_rows(measure: str, leave_out: dict | None = None) -> pd.DataFrame:
+    """Every clean figure, for totals of the whole business. Rows with no name or place still
+    count here: the money was earned, only the label is missing."""
+    df = clean(load_records(measure))
+    return df if df.empty else df[~df["product"].isin(leave_out or {})].sort_values("date")
+
+
 def weekly_table(measure: str) -> pd.DataFrame:
     """Clean figures for the latest 12 weeks, so old history does not hide what is
-    happening now."""
+    happening now. Rows filed under "unknown" are left out: see `unnamed_note`."""
     df = clean(load_records(measure))
+    if not df.empty and not (bad := _unnamed(df)).all():
+        df = df[~bad]
     if df.empty:
         return pd.DataFrame(columns=["date", "region", "product", "value", "count"])
     return df[df["date"] > df["date"].max() - pd.Timedelta(weeks=WINDOW_WEEKS)].sort_values("date")

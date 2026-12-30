@@ -69,9 +69,12 @@ def _timing_problems(text: str, data: dict) -> tuple[int, list[str]]:
     return found, problems
 
 
-def check(data: dict, investigation: dict, unit: str = "") -> dict:
+def check(data: dict, investigation: dict, unit: str = "", extra: list | None = None) -> dict:
+    """`extra` holds other known figures the text may use, such as the forecast."""
     text = str(investigation.get("explanation", ""))
     amounts, percents = _known(data)
+    more = [x for x in extra or [] if x is not None]
+    amounts, percents = amounts + more, percents + more
     if unit == "%":  # the figure itself is a percentage
         percents = percents + amounts
     found, problems = 0, []
@@ -98,4 +101,110 @@ def check(data: dict, investigation: dict, unit: str = "") -> dict:
         found += 1
         if not _matches(raw, amounts + percents + counts):
             problems.append(raw)
+    return {"passed": not problems, "figures_checked": found, "problems": problems}
+
+
+def _close(a, b, within=0.011) -> bool:
+    return a is not None and b is not None and abs(a - b) <= within
+
+
+def _twice(rows: list[dict], m: dict) -> dict:
+    """The report's totals worked out again from the raw rows, with plain sums and none of the
+    analyst's code, so one mistake cannot hide in both."""
+    last = max(r["date"] for r in rows)
+    rows = [r for r in rows if (last - r["date"]).days < 84]
+    weeks = sorted({r["date"] for r in rows})
+    n = min(4, len(weeks) // 2)
+
+    def total(days):
+        mine = [r for r in rows if r["date"] in days]
+        if m["how"] == "sum":
+            return sum(r["value"] for r in mine)
+        weights = [r["count"] or 0 for r in mine] if m.get("counted") else []
+        if sum(weights) > 0:
+            return sum(r["value"] * w for r, w in zip(mine, weights)) / sum(weights)
+        return sum(r["value"] for r in mine) / len(mine)
+
+    def count(days):
+        return sum(r["count"] or 0 for r in rows if r["date"] in days)
+    now, before = set(weeks[-n:]), set(weeks[-2 * n:-n])
+    return {"series": [total({w}) for w in weeks], "now": total(now), "before": total(before),
+            "count_now": count(now), "count_before": count(before), "weeks": weeks}
+
+
+def _moved_twice(rows: list[dict], region: str, product: str, m: dict) -> tuple[float, float]:
+    last = max(r["date"] for r in rows)
+    mine = [r["value"] for r in sorted(rows, key=lambda r: r["date"])
+            if (r["region"], r["product"]) == (region, product) and (last - r["date"]).days < 84]
+    while m["good"] == "up" and mine and mine[0] <= 0:
+        mine = mine[1:]
+    n = min(4, len(mine) // 2)
+    before, now = sum(mine[-2 * n:-n]) / n, sum(mine[-n:]) / n
+    return now - before, (now - before) / before * 100
+
+
+def check_report(report: dict, rows: list[dict], m: dict, named: float = 0, everything: float = 0) -> dict:
+    """`named` is the part of `everything` that has a name and place recorded. Works out every figure in the finished report again. One that does not match stops the release."""
+    true, t, problems, found = _twice(rows, m), report["totals"], [], 0
+
+    def same(name, said, real, within=0.011):
+        nonlocal found
+        found += 1
+        if not _close(said, real, within):
+            problems.append(name)
+
+    def pct(a, b):
+        return (b - a) / a * 100 if a > 0 else None
+    if len(t["series"]) != len(true["series"]):
+        problems.append("the number of weeks")
+    for w, real in zip(t["series"], true["series"]):
+        same(f"the week of {w['date']}", w["value"], real)
+    for key in ("now", "before", "count_now", "count_before"):
+        if key in t:
+            same(f"the total {key.replace('_', ' ')}", t[key], true[key])
+    changes = {"total": pct(true["before"], true["now"]), "count": pct(true["count_before"], true["count_now"])}
+    amounts = [*true["series"], true["now"], true["before"], true["count_now"], true["count_before"], t["gaps"]]
+    percents = [abs(c) for c in changes.values() if c is not None]
+    if true["count_before"] and true["count_now"]:
+        a, b = true["before"] / true["count_before"], true["now"] / true["count_now"]
+        changes["each"] = pct(a, b)
+        amounts += [a, b]
+        percents += [abs(changes["each"] or 0)]
+    for tile in report["tiles"]:
+        if tile["change"] is not None:
+            same(f"the change in {tile['label'].lower()}", tile["change"], changes.get(tile["key"]), 0.051)
+    items = len({(r["region"], r["product"]) for r in rows})
+    found += 1
+    if not len(report["moves"]) <= report["compared"] <= report["compared"] + report["too_small"] <= items:
+        problems.append("the number of items")
+    amounts += [report["compared"], report["too_small"]]
+    for x in report["moves"]:
+        change, p = _moved_twice(rows, x["region"], x["product"], m)
+        same(f"the change for {x['name']}", x["change"], change)
+        same(f"the percentage for {x['name']}", x["pct"], p, 0.051)
+        amounts.append(abs(change))
+        percents.append(abs(p))
+    f = report["forecast"]
+    amounts += [v for v in [f["forecast"]] if v is not None]
+    percents += [v for v in [f["average_miss_pct"]] if v is not None]
+    if everything:
+        percents += [100 - named / everything * 100, 1]  # "under 1%"
+    texts = [report.get("unrecorded", ""), report["headline"], report["detail"], report["weekly_note"], report["moves_note"], report["sure"]["text"]]
+    texts += [tile["value"] for tile in report["tiles"] if tile["key"] not in ("better", "worse")]
+    for text in texts:
+        for x in report["moves"]:
+            text = text.replace(x["name"], " ")
+        for pattern, known, form in ((_POUNDS, amounts, "£{}"), (_PERCENT, percents + (amounts if m["unit"] == "%" else []), "{}%")):
+            for raw in pattern.findall(text):
+                found += 1
+                if not _matches(raw, known):
+                    problems.append(form.format(raw))
+            text = pattern.sub(" ", text)
+        for hit in _BARE.finditer(_DATE.sub(" ", text)):
+            value = float(hit.group(0).rstrip(",").replace(",", ""))
+            if value <= SMALL and value.is_integer():
+                continue
+            found += 1
+            if not _matches(hit.group(0).rstrip(","), amounts):
+                problems.append(hit.group(0))
     return {"passed": not problems, "figures_checked": found, "problems": problems}

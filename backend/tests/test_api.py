@@ -180,8 +180,8 @@ def test_daily_log_records_success_and_failure(monkeypatch):
         client.get("/analysis/investigate", params=COMBO)
     log = client.get("/team/log").json()
     after = {a["id"]: a for a in log["agents"]}
-    assert len(after) == 8
-    assert all(after[i]["done"] == before[i]["done"] + 1 for i in after if i not in ("manager", "marketer", "operations"))
+    assert len(after) == 9
+    assert all(after[i]["done"] == before[i]["done"] + 1 for i in after if i not in ("manager", "marketer", "operations", "analyst"))
     assert after["investigator"]["failed"] == before["investigator"]["failed"] + 1
     assert log["runs"][0]["status"] == "failed"
     assert client.get("/team/log", params={"day": "2020-01-01"}).json()["runs"] == []
