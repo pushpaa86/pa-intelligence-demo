@@ -1,0 +1,25 @@
+"""
+Pytest fixtures shared by all tests.
+
+Points the app at a throwaway SQLite file (not the dev/prod Postgres) before
+any app module is imported, so tests never touch real data. This has to run
+before `app.db` is imported anywhere, which is why it lives in conftest.py —
+pytest loads conftest.py before collecting test modules.
+"""
+
+import os
+import tempfile
+import pytest
+
+_tmp_db_fd, _tmp_db_path = tempfile.mkstemp(suffix=".db")
+os.close(_tmp_db_fd)
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db_path}"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def seeded_database():
+    from app.seed import seed
+
+    seed()
+    yield
+    os.remove(_tmp_db_path)

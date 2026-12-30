@@ -1,0 +1,21 @@
+date,region,product,units_sold,revenue
+2026-09-01,North,Widget A,120,2400
+2026-09-01,South,Widget A,95,1900
+2026-09-01,North,Widget B,60,1800
+2026-09-01,South,Widget B,70,2100
+2026-09-08,North,Widget A,118,2360
+2026-09-08,South,Widget A,90,1800
+2026-09-08,North,Widget B,58,1740
+2026-09-08,South,Widget B,65,1950
+2026-09-15,North,Widget A,60,1200
+2026-09-15,South,Widget A,88,1760
+2026-09-15,North,Widget B,55,1650
+2026-09-15,South,Widget B,68,2040
+2026-09-22,North,Widget A,55,1100
+2026-09-22,South,Widget A,85,1700
+2026-09-22,North,Widget B,50,1500
+2026-09-22,South,Widget B,66,1980
+2026-09-29,North,Widget A,50,1000
+2026-09-29,South,Widget A,91,1820
+2026-09-29,North,Widget B,,
+2026-09-29,South,Widget B,70,2100

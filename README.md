@@ -1,0 +1,77 @@
+# PA Intelligence
+
+**A team of 12 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
+
+![The agents working through a review](docs/images/review.gif)
+
+## The problem
+
+Small businesses have weekly figures but often no analyst. A report says sales fell. It does not say which product matters most, whether the change is real, or what to check first. AI tools can answer, but they can also state a wrong number with confidence.
+
+This project does the work of a first-line analyst, and one agent's only job is to trace every number back to the data.
+
+## What it does
+
+1. **Upload** a CSV or Excel file, daily or weekly. The app works out the kind of business.
+2. **Netra**, the manager, checks every item and picks the one that matters most.
+3. **The team** finds where and when it changed, forecasts next week, checks the figures and recommends one step.
+4. **The research floor** adds holidays, weather, official UK figures and customer reviews.
+5. **You decide.** The agents never act on their own.
+
+![The result of a review](docs/images/result.png)
+
+## Tested, with the limits written down
+
+| Question | Result | Details |
+|---|---|---|
+| Does choosing a forecast method for each business help? | Typical miss 22% smaller than a straight line, across 647 real weekly series in 14 groups | [Forecast test](docs/FORECAST_TEST.md) |
+| Can it read reviews from a kind of business it has never seen? | Right on 83% of reviews on average, from 73% (airports) to 90% (electronics) | [Review test](docs/REVIEW_TEST.md) |
+| Does the code work? | Automatic tests run on every change, and an agent tests the others each day | `backend/tests` |
+
+![The quality floor](docs/images/quality.png)
+
+## The team
+
+| Agent | Role | Must not |
+|---|---|---|
+| Netra | Manager: picks what matters most | Make the final decision |
+| Dhara | Data: cleans the figures | Fill in missing figures |
+| Anvesha | Investigator: where and when it changed | Claim a cause the data cannot show |
+| Bhavi | Forecaster: tests five methods on past weeks, uses the best | Claim high confidence on a short history |
+| Satya | Checker: traces every figure to the data | Pass a figure it cannot trace |
+| Nirnaya | Decision: one next step | Act on its own |
+| Prachar | Marketing: the step where a website loses people | Post, message or spend |
+| Gati | Operations: cancelled and late trips | Contact anyone or blame a person |
+| Ritu | Season and events: holidays, festivals, weather | Say an event caused the change |
+| Bhavna | Customer voice: what reviews praise and complain about | Show names or make up reviews |
+| Khoj | Sector research: official ONS figures | Use a figure without its source |
+| Pariksha | Quality tester: known-answer tests every day | Hide a failure |
+
+Most agents use plain rules and statistics. Two of them (Anvesha and Nirnaya) can use a free language model to write their text. Without a key they use built-in rules, and the screen always says which.
+
+## How it is built
+
+- **Backend:** Python, FastAPI, pandas, NumPy, SQLAlchemy, SQLite
+- **Frontend:** React, Vite, an office drawn in code on a canvas
+- **Tests:** pytest, run by GitHub Actions
+- **Demo:** one Docker service, read-only, with example data only
+
+## Run it
+
+In GitHub Codespaces (nothing to install): **Code > Codespaces > Create codespace on main**, then `sh start.sh` and open port 5173. See [setup](docs/SETUP.md).
+
+## Limits
+
+- Weekly figures show where and when something changed, not why.
+- It compares recent weeks with the weeks before, so a normal seasonal fall can still look urgent.
+- Official figures are for the UK only. Reviews must be in English.
+- There is no login yet, so do not put real customer data in it.
+- The weather service is free for non-commercial use only.
+
+## Data
+
+Only made-up or public data is included. The shop example is from Chen, D. (2012), *Online Retail II*, UCI Machine Learning Repository, CC BY 4.0. See [data/README.md](data/README.md).
+
+## About
+
+By **Pushpanjali Mamidakula**: [portfolio](https://pushpaa86.github.io), [LinkedIn](https://www.linkedin.com/in/pushpanjali-mamidakula). The idea, the agents' roles and the product decisions are mine. The code was written with an AI assistant (Claude).

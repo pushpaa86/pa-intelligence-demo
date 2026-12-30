@@ -1,0 +1,404 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import AgentCard from './AgentCard.jsx'
+import DailyLog from './DailyLog.jsx'
+import DataBar from './DataBar.jsx'
+import ActionCard from './ActionCard.jsx'
+import QualityFloor from './QualityFloor.jsx'
+import ResearchFloor from './ResearchFloor.jsx'
+import Scene from './Scene.jsx'
+import Welcome from './Welcome.jsx'
+import { SeasonNote, SectorNote, VoiceNote } from './ResearchNotes.jsx'
+import { createOffice } from './officeScene.js'
+
+const IDLE = { status: 'idle', data: null }
+const START = { manager: IDLE, data: IDLE, investigator: IDLE, forecaster: IDLE, checker: IDLE, decision: IDLE, marketer: IDLE, operations: IDLE }
+const MIN_VISIBLE_MS = 1400 // replies can take milliseconds; hold each step long enough to see
+
+// A figure the way a person would write it: £1,234, 48 trips, 18.2 days.
+function show(n, m, unit = true) {
+  const places = (d) => ({ minimumFractionDigits: d, maximumFractionDigits: d })
+  if (m.unit === '£') return `£${n.toLocaleString('en-GB', places(m.how === 'sum' ? 0 : 2))}`
+  const whole = m.how === 'sum' && (Math.abs(n) >= 10 || Number.isInteger(n))
+  const text = n.toLocaleString('en-GB', places(whole ? 0 : 1))
+  return unit && m.unit ? `${text} ${m.unit}` : text
+}
+const signed = (n) => `${n > 0 ? '+' : ''}${n}`
+const shortDates = (s) => s?.replace(/\d{4}-(\d\d)-(\d\d)/g, (d) =>
+  new Date(`${d}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))
+const label = (product, region) => (region === 'All' ? product : `${product}, ${region}`)
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function callIn(room, path, options = {}) {
+  let res
+  try {
+    res = await fetch(`/api${path}`, { ...options, headers: { ...options.headers, 'X-Room': room } })
+  } catch {
+    throw new Error('Could not reach the API. Is the backend running?')
+  }
+  const body = await res.json().catch(() => null)
+  if (!res.ok || !body) {
+    throw Object.assign(new Error(typeof body?.detail === 'string' ? body.detail : `The API returned an error (${res.status}).`), { status: res.status })
+  }
+  return body
+}
+
+function Chart({ series, m }) {
+  const max = Math.max(...series.map((s) => s.value)) || 1
+  return (
+    <div className="chart" role="img"
+      aria-label={`${m.name} each week: ${series.map((s) => `${s.date} ${show(s.value, m)}`).join(', ')}`}>
+      {series.map((s, i) => (
+        <div className="col" key={s.date}>
+          <span>{series.length <= 5 || i === 0 || i === series.length - 1 ? show(s.value, m, false) : '\u00a0'}</span>
+          <div className="bar" style={{ height: `${Math.max(0, s.value / max) * 80}px` }} />
+          <span>{series.length <= 5 || i === 0 || i === series.length - 1 ? `${s.date.slice(8)}/${s.date.slice(5, 7)}` : '\u00a0'}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export default function App() {
+  const [room, setRoom] = useState(() => {
+    try { return localStorage.getItem('room') || 'practice' } catch { return 'practice' }
+  })
+  const [rooms, setRooms] = useState([])
+  const [demo, setDemo] = useState(false)
+  const [running, setRunning] = useState(false)
+  const change = (key) => {
+    try { localStorage.setItem('room', key) } catch { /* remembering the room is only a convenience */ }
+    setRoom(key)
+  }
+  const known = (list, isDemo) => {
+    setRooms(list)
+    setDemo(isDemo)
+    if (!list.some((r) => r.key === room)) change(list[0].key) // a floor that is not in this building
+  }
+  const shared = { callIn, running, setRunning, onRooms: known }
+  return (
+    <main>
+      <h1>PA Intelligence</h1>
+      <p className="sub">A team of agents finds what changed in your weekly figures, checks its own numbers and suggests one next step. You make the final decision.</p>
+      {demo && <Welcome />}
+      <nav className="rooms" aria-label="Floors">
+        {rooms.map((r) => (
+          <button key={r.key} aria-pressed={r.key === room} disabled={running} onClick={() => change(r.key)}>
+            <strong><b className="floor-number">{r.floor}</b>{r.name}</strong><span>{r.about}</span>
+          </button>
+        ))}
+      </nav>
+      {room === 'research'
+        ? <ResearchFloor {...shared} rooms={rooms} demo={demo} />
+        : room === 'quality'
+          ? <QualityFloor {...shared} />
+          : <Office key={room} room={room} demo={demo} {...shared} />}
+    </main>
+  )
+}
+
+function Office({ room, demo, running, setRunning, onRooms }) {
+  const call = useCallback((path, options) => callIn(room, path, options), [room])
+  const canvas = useRef(null)
+  const office = useRef(null)
+  const [team, setTeam] = useState({})
+  const [runs, setRuns] = useState(0)
+  const [combos, setCombos] = useState([])
+  const [info, setInfo] = useState(null) // the loaded data, its words and the figure being watched
+  const [task, setTask] = useState('')
+  const [agents, setAgents] = useState(START)
+  const [error, setError] = useState(null)
+  const [empty, setEmpty] = useState(false)
+  const [floor, setFloor] = useState('work')
+  const [sign, setSign] = useState(null)
+  const [notes, setNotes] = useState(null) // what the research floor found for this item
+  const asked = useRef(0)
+
+  const loadCombos = () =>
+    call('/analysis/items').then(({ items }) => {
+      const seen = items.map((r) => JSON.stringify([r.region, r.product]))
+      setCombos(seen)
+      setTask(seen[0] ?? '')
+    }).catch((e) => setError(e.message))
+
+  useEffect(() => {
+    call('/team').then(({ agents: list, rooms, demo: isDemo }) => {
+      setTeam(Object.fromEntries(list.map((a) => [a.id, a])))
+      setSign(rooms.find((r) => r.key === room))
+      onRooms(rooms, isDemo)
+    }).catch((e) => setError(e.message))
+    call('/data').then((d) => { setInfo(d); loadCombos() })
+      .catch((e) => (e.status === 404 ? setEmpty(true) : setError(e.message)))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function newData(next) {
+    setInfo(next)
+    setEmpty(false)
+    setNotes(null)
+    office.current.reset()
+    office.current.board(null)
+    setAgents(START)
+    setError(null)
+    loadCombos()
+  }
+
+  useEffect(() => {
+    if (!Object.keys(team).length) return undefined
+    office.current = createOffice(canvas.current, Object.keys(team), setFloor, sign)
+    office.current.names(Object.fromEntries(Object.values(team).map((a) => [a.id, a.name])))
+    return () => office.current.stop()
+  }, [team])
+
+  const has = (...keys) => keys.every((k) => info?.measures.some((x) => x.key === k))
+  const hasSteps = Boolean(team.marketer) && has('visits', 'baskets', 'checkouts', 'orders')
+  const hasTrips = Boolean(team.operations) && has('trips')
+  const set = (id, status, data = null) => setAgents((a) => ({ ...a, [id]: { status, data } }))
+
+  // The character works for as long as its real request takes.
+  async function work(id, speech, done, request) {
+    set(id, 'working')
+    office.current.working(id, speech)
+    try {
+      const [data] = await Promise.all([request(), wait(MIN_VISIBLE_MS)])
+      set(id, 'done', data)
+      office.current.done(id, done(data))
+      return data
+    } catch (e) {
+      set(id, 'error')
+      office.current.error(id, 'I hit a problem')
+      throw e
+    }
+  }
+
+  // Netra checks everything, then gives the team the most urgent one.
+  async function review() {
+    await start(async (floor) => {
+      const found = await work('manager', 'Checking everything', (d) => (!d.pick ? 'Nothing big enough' : d.pick.status === 'better' ? 'Good news to study!' : 'Found one!'),
+        () => call('/manager/review'))
+      if (found.pick) {
+        const { region, product } = found.pick
+        setTask(JSON.stringify([region, product]))
+        await floor.handOff('manager', 'data')
+        await solve(floor, region, product)
+      }
+      if (hasSteps) {
+        await floor.handOff('manager', 'marketer')
+        await work('marketer', 'Finding where people stop', () => 'One thing to try!', () => call('/specialist/marketer/plan'))
+      }
+      if (hasTrips) {
+        await floor.handOff('manager', 'operations')
+        await work('operations', 'Checking cancelled and late', () => 'One thing to check!', () => call('/specialist/operations/plan'))
+      }
+    })
+  }
+
+  // The person agrees to an action, or says how it went.
+  async function act(agent, step, body = {}) {
+    setError(null)
+    setRunning(true)
+    try {
+      set(agent, 'done', await call(`/specialist/${agent}/${step}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setRunning(false)
+      setRuns((n) => n + 1)
+    }
+  }
+  const sellTo = async (target) => {
+    try {
+      setInfo(await call('/data/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target }) }))
+      set('marketer', 'done', await call('/specialist/marketer/plan'))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  async function start(job) {
+    canvas.current.scrollIntoView({ block: 'center' }) // so you can watch them work
+    setNotes(null)
+    asked.current += 1
+    setRunning(true)
+    setError(null)
+    setAgents(START)
+    await office.current.gather()
+    office.current.reset()
+    office.current.board(null)
+    try {
+      await job(office.current)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setRunning(false)
+      setRuns((n) => n + 1)
+    }
+  }
+
+  async function solve(floor, region, product) {
+    const query = `?${new URLSearchParams({ region, product })}`
+    const post = (body) => ({
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const figures = await work('data', 'Getting figures', () => 'Got them!', () => call(`/analysis/figures${query}`))
+    floor.board({ pct: figures.pct_change, bad: figures.got_worse, name: info.measure.name, values: figures.weekly_series.map((w) => w.value) })
+
+    const results = await Promise.allSettled([
+      floor.handOff('data', 'investigator').then(() =>
+        work('investigator', 'Looking for clues', () => 'Found it!', () => call(`/analysis/investigate${query}`))),
+      floor.handOff('data', 'forecaster').then(() =>
+        work('forecaster', 'Drawing the trend', (d) => (d.forecast == null ? 'Too little data' : show(d.forecast, info.measure, false)),
+          () => call(`/analysis/forecast${query}`))),
+    ])
+    const failed = results.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
+    let [investigation, forecast] = results.map((r) => r.value)
+
+    const toDecision = floor.handOff('forecaster', 'decision')
+    const inspect = async () => {
+      await floor.handOff('investigator', 'checker')
+      return work('checker', 'Checking figures', (d) => (d.passed ? 'All correct!' : 'Found a problem'),
+        () => call('/analysis/check', post({ region, product, investigation })))
+    }
+    let check = await inspect()
+    if (!check.passed) { // sent back once to be corrected
+      await floor.handOff('checker', 'investigator')
+      const again = `${query}&${new URLSearchParams(check.problems.map((p) => ['untraced', p]))}`
+      investigation = await work('investigator', 'Correcting it', () => 'Fixed it!', () => call(`/analysis/investigate${again}`))
+      check = await inspect()
+    }
+    await Promise.all([toDecision, floor.handOff('checker', 'decision')])
+    const decision = await work('decision', 'Weighing it up', () => 'Decided!',
+      () => call('/analysis/decide', post({ region, product, investigation, forecast })))
+
+    await floor.handOff('decision', 'manager')
+    const report = await call('/manager/report', post({ region, product, decision, check }))
+    setAgents((a) => ({ ...a, manager: { status: 'done', data: { ...a.manager.data, report } } }))
+    floor.done('manager', 'Report ready!')
+    askResearch(query)
+  }
+
+  // The research floor adds what was happening outside. The team does not wait for it.
+  async function askResearch(query) {
+    const mine = asked.current
+    const [season, sector, voice] = (await Promise.allSettled(
+      [`/research/season${query}`, `/research/sector${query}`, '/research/reviews'].map((p) => call(p)),
+    )).map((r) => r.value)
+    if (mine === asked.current) setNotes({ season, sector, voice })
+  }
+
+  const runTask = () => {
+    const [region, product] = JSON.parse(task)
+    return start((floor) => solve(floor, region, product))
+  }
+
+  const who = (id, fallback) => ({
+    name: team[id] ? `${team[id].name}, ${team[id].title}` : fallback, role: team[id]?.job, ...agents[id],
+  })
+  const m = info?.measure
+  const each = m?.how === 'sum' ? ' a week' : ''
+  const { manager, data, investigator, forecaster, checker, decision, marketer, operations } = agents
+  return (
+    <>
+      <DataBar demo={demo} call={call} busy={running} info={info} onChange={newData} />
+
+      <div className="controls">
+        <button className="primary" onClick={review} disabled={running || !task || !info}>
+          {running ? 'Agents working…' : "Start today's review"}
+        </button>
+        <span className="or">or ask about</span>
+        <select aria-label="Ask about" value={task} onChange={(e) => setTask(e.target.value)} disabled={running}>
+          {combos.map((c) => {
+            const [r, p] = JSON.parse(c)
+            return <option key={c} value={c}>{label(p, r)}</option>
+          })}
+        </select>
+        <button onClick={runTask} disabled={running || !task || !info}>Give task</button>
+      </div>
+
+      {empty && !info && <p className="empty">This room has no figures yet. Upload a CSV or Excel file to start.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <Scene canvas={canvas} office={office} view={floor} label="Virtual office." />
+
+      <div className="cards">
+        <AgentCard {...who('manager', 'Manager')}>
+          {manager.data?.report && (
+            <div className="report">
+              <h3>{manager.data.report.headline}</h3>
+              <p>{manager.data.report.needs_you}</p>
+              <p className="mode">
+                {manager.data.report.confidence} confidence. {manager.data.report.figures} The decision is yours.
+              </p>
+            </div>
+          )}
+          {manager.data?.counts && (
+            <>
+              <p>
+                {manager.data.checked} checked: {manager.data.counts.urgent} urgent, {manager.data.counts.watch} to watch,{' '}
+                {manager.data.counts.steady} steady, {manager.data.counts.better} better.{' '}
+                {manager.data.skipped > 0 && `${manager.data.skipped} had too little to compare. `}{manager.data.reason}
+              </p>
+              {manager.data.problems.length > 1 && (
+                <ol>
+                  {manager.data.problems.map((f) => (
+                    <li key={`${f.product}|${f.region}`}>
+                      {label(f.product, f.region)}: {signed(f.pct_change)}% ({f.change < 0 ? 'down' : 'up'} {show(Math.abs(f.change), m)}{each})
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </AgentCard>
+        <AgentCard {...who('data', 'Data')}>
+          <p>
+            <strong>{signed(data.data?.pct_change)}%</strong> from {m && show(data.data?.average_before ?? 0, m)} to{' '}
+            {m && show(data.data?.average_now ?? 0, m)}{each} on average.
+            {data.data?.weeks_missing > 0 && ` ${data.data.weeks_missing} ${data.data.weeks_missing === 1 ? 'week has' : 'weeks have'} no usable figure.`}
+          </p>
+          {data.data && m && <Chart series={data.data.weekly_series} m={m} />}
+        </AgentCard>
+        <AgentCard {...who('investigator', 'Investigator')}>
+          <p>{shortDates(investigator.data?.explanation)}</p>
+        </AgentCard>
+        <AgentCard {...who('forecaster', 'Forecaster')}>
+          <p>
+            {forecaster.data?.forecast == null
+              ? forecaster.data?.reason
+              : <>Next week: <strong>{show(forecaster.data.forecast, m)}</strong>. {forecaster.data.warning}
+                {forecaster.data.tested_on_weeks > 0 && <span className="mode"> Method: {forecaster.data.method}. Tested on {forecaster.data.tested_on_weeks} past weeks, it was out by {forecaster.data.average_miss_pct}% on average.</span>}</>}
+          </p>
+        </AgentCard>
+        <AgentCard {...who('checker', 'Checker')}>
+          <p>
+            {checker.data?.passed
+              ? `All ${checker.data.figures_checked} figures match the data.`
+              : `Could not trace: ${checker.data?.problems.join(', ')}.`}
+          </p>
+        </AgentCard>
+        <AgentCard {...who('decision', 'Decision')}>
+          <p>{decision.data?.recommendation}</p>
+          {decision.data?.key_risk && <p className="mode">Risk: {decision.data.key_risk}</p>}
+        </AgentCard>
+        {team.marketer && <AgentCard {...who('marketer', 'Marketing')} idle={hasSteps ? null : 'Not needed for this data. Works with weekly website visits, baskets, checkouts and orders.'}>
+          {marketer.data?.suggestion && <ActionCard demo={demo} plan={marketer.data} busy={running} act={(...a) => act('marketer', ...a)} sellTo={sellTo} />}
+        </AgentCard>}
+        {team.operations && <AgentCard {...who('operations', 'Operations')} idle={hasTrips ? null : 'Not needed for this data. Works with weekly trips, cancelled trips and late pickups.'}>
+          {operations.data?.suggestion && <ActionCard demo={demo} plan={operations.data} busy={running} act={(...a) => act('operations', ...a)} />}
+        </AgentCard>}
+      </div>
+      {notes && (
+        <section className="research-notes">
+          <h2>From the research floor</h2>
+          {notes.season && <div><h3>Ritu, Season and Events</h3><SeasonNote note={notes.season} /></div>}
+          {notes.sector && <div><h3>Khoj, Sector Research</h3><SectorNote note={notes.sector} /></div>}
+          {notes.voice && <div><h3>Bhavna, Customer Voice</h3><VoiceNote note={notes.voice} /></div>}
+        </section>
+      )}
+      <DailyLog call={call} refresh={runs} />
+
+      <p className="foot">Looks at the latest 12 weeks. Changes compare the average of the latest 4 weeks with the 4 weeks before (fewer if the history is short).</p>
+    </>
+  )
+}
