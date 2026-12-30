@@ -21,11 +21,16 @@ function Weeks({ series, forecast, show, name }) {
   const all = [...series.map((w) => ({ ...w, name: day(w.date, 'short') })), ...(forecast == null ? [] : [{ value: forecast, name: 'Next', next: true }])]
   const max = Math.max(...all.map((w) => w.value)) || 1
   const top = series.reduce((a, b) => (b.value > a.value ? b : a)), low = series.reduce((a, b) => (b.value < a.value ? b : a))
+  // Label the forecast, the highest and the lowest week, unless two labels would sit on top of each other.
+  const labelled = []
+  for (const i of [forecast == null ? -1 : all.length - 1, series.indexOf(top), series.indexOf(low)]) {
+    if (i >= 0 && !labelled.some((j) => Math.abs(i - j) < 2 && Math.abs(all[i].value - all[j].value) / max < 0.14)) labelled.push(i)
+  }
   return (
     <div className="weeks" role="img" aria-label={`${name} each week: ${all.map((w) => `${w.name} ${show(w.value)}`).join(', ')}`}>
       {all.map((w, i) => (
         <div className="week" key={w.name + i} tabIndex={0} data-tip={`${w.next ? 'Next week, forecast' : `Week of ${day(w.date)}`}: ${show(w.value)}`}>
-          <span className="week-value">{w.next || w.date === top.date || w.date === low.date ? show(w.value, false) : '\u00a0'}</span>
+          <span className="week-value">{labelled.includes(i) ? show(w.value, false) : '\u00a0'}</span>
           <div className={w.next ? 'week-bar next' : 'week-bar'} style={{ height: `${Math.max(1, (w.value / max) * 110)}px` }} />
           <span className="week-name">{all.length <= 7 || (all.length - 1 - i) % 2 === 0 ? w.name : '\u00a0'}</span>
         </div>
