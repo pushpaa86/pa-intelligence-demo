@@ -5,8 +5,10 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.importer import ImportProblem, change, convert, read_csv, read_excel, save, status
+from app.growing import add
+from app.importer import ImportProblem, change, context, convert, read_csv, read_excel, save, status
 from app.sectors import PRESETS
+from app.soundness import look
 from app.seed import EXAMPLES, examples, seed
 
 router = APIRouter(prefix="/data", tags=["data"])
@@ -22,22 +24,32 @@ def options():
     return {"sectors": [{"key": k, "name": p["label"]} for k, p in PRESETS.items()], "examples": examples()}
 
 
+@router.get("/quality")
+def quality():
+    """Dhara's look at whether the data can be trusted."""
+    ctx = context()
+    return look(ctx["measure"], ctx["sample"] or not ctx["private"])
+
+
 class UploadIn(BaseModel):
     name: str
     csv: str | None = None
     xlsx: str | None = None  # base64
     sector: str = "auto"
     private: bool = True
+    add: bool = False  # add these weeks, instead of replacing everything
 
 
 @router.post("/upload")
 def upload(body: UploadIn):
-    """Replaces the data with an uploaded CSV or Excel file. A bad file changes nothing."""
+    """Replaces the data with an uploaded CSV or Excel file, or adds its weeks. A bad file changes nothing."""
     try:
         if body.xlsx is not None:
             raw = read_excel(base64.b64decode(body.xlsx, validate=True))
         else:
             raw = read_csv(body.csv or "")
+        if body.add:
+            return {"notes": add(raw, body.name or "a file", body.private), **status()}
         data = convert(raw, body.sector)
     except (ImportProblem, binascii.Error) as e:
         raise HTTPException(status_code=422, detail=str(e))

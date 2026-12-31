@@ -7,6 +7,7 @@ from app.agents.forecaster import forecast_next_period
 from app.agents.investigator import investigate
 from app.agents.manager import label
 from app.data_pipeline import find_change, history, weekly_table
+from app.forecasts import remember
 from app.importer import context
 from app.team import record
 
@@ -48,8 +49,13 @@ def forecast(region: str = Query(...), product: str = Query(...)):
     """Forecaster agent."""
     d, ctx = _figures(region, product)
     m = ctx["measure"]
-    return _run("forecaster", region, product,
-                lambda: forecast_next_period(history(m["key"], region, product, m), d["small_numbers"]))
+    series = history(m["key"], region, product, m)
+
+    def work():
+        out = forecast_next_period(series, d["small_numbers"])
+        remember(m["key"], region, product, series, out)
+        return out
+    return _run("forecaster", region, product, work)
 
 
 @router.get("/investigate")

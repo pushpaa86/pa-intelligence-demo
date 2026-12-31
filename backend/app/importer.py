@@ -15,6 +15,7 @@ import pandas as pd
 from app import sectors
 from app.db import LoadedData, SessionLocal, WeeklyRecord
 from app.rooms import room
+from app.versions import keep, keep_first
 from app.xlsx import read_xlsx
 
 MAX_CHARS = 10_000_000
@@ -72,7 +73,8 @@ def read_excel(data: bytes) -> pd.DataFrame:
         raise ImportProblem("This file could not be read as an Excel (.xlsx) file.") from e
 
 
-def convert(raw: pd.DataFrame, sector: str = "auto") -> Imported:
+def convert(raw: pd.DataFrame, sector: str = "auto", least: int = 2) -> Imported:
+    """`least` is the fewest weeks accepted: one is enough when it is added to older figures."""
     if raw.empty:
         raise ImportProblem("The file has no rows.")
     if len(raw) > MAX_ROWS:
@@ -107,7 +109,7 @@ def convert(raw: pd.DataFrame, sector: str = "auto") -> Imported:
     for m, value, count in wanted:
         df = base.assign(value=value, count=count if count is not None else 0.0)
         try:
-            weekly, extra = _weekly(df, m)
+            weekly, extra = _weekly(df, m, least)
         except ImportProblem as e:
             problem = problem or e
             continue
@@ -154,7 +156,7 @@ def _measures(raw, preset, find, used) -> list:
     return out
 
 
-def _weekly(df: pd.DataFrame, m: dict) -> tuple[pd.DataFrame, list]:
+def _weekly(df: pd.DataFrame, m: dict, least: int = 2) -> tuple[pd.DataFrame, list]:
     good, notes = df.replace("", None).dropna(), []
     if len(good) < len(df):
         notes.append(f"{len(df) - len(good)} of {len(df)} rows were left out of {m['name']} "
@@ -173,11 +175,15 @@ def _weekly(df: pd.DataFrame, m: dict) -> tuple[pd.DataFrame, list]:
         if last.dayofweek != 6:
             partial.append(good["date"].max())
         whole = good[~good["date"].isin(partial)]
-        if whole["date"].nunique() >= 2:
+        if whole["date"].nunique() >= least:
             if partial:
                 notes.append("Part-finished weeks at the start or end were left out.")
             good = whole
-    if good["date"].nunique() < 2:
+        elif least == 1:
+            if (last - first).days < 4:
+                raise ImportProblem("This file covers only a few days of one week. Please add it when the week is finished.")
+            notes.append(f"The rows run from {first.day} {first:%B} to {last.day} {last:%B}. If the week was not finished, add it again later.")
+    if good["date"].nunique() < least:
         raise ImportProblem("At least two weeks of figures are needed to see a change.")
     if good["date"].drop_duplicates().sort_values().diff().dt.days.median() > 7:
         raise ImportProblem("The figures are too far apart. Please use weekly or daily figures, not monthly.")
@@ -207,10 +213,12 @@ def _add_zero_weeks(weekly: pd.DataFrame, original: pd.DataFrame, notes: list) -
     return weekly
 
 
-def save(data: Imported, name: str, sample: bool = False, private: bool = True) -> None:
-    """Replaces the current data, all or nothing."""
+def save(data: Imported, name: str, sample: bool = False, private: bool = True,
+         watching: str | None = None, note: str | None = None) -> None:
+    """Replaces the current data, all or nothing. What was there before is kept, so it can be undone."""
     session = SessionLocal()
     try:
+        keep_first(session)
         session.query(WeeklyRecord).filter(WeeklyRecord.room == room()).delete()
         session.query(LoadedData).filter(LoadedData.room == room()).delete()
         session.add_all(
@@ -219,7 +227,9 @@ def save(data: Imported, name: str, sample: bool = False, private: bool = True) 
                          count=None if pd.isna(r.count_) else float(r.count_))
             for r in data.weekly.rename(columns={"count": "count_"}).itertuples(index=False))
         session.add(LoadedData(room=room(), name=re.sub(r"[\x00-\x1f]", " ", name)[:120], sample=sample, private=private,
-                               profile=json.dumps(data.profile), watching=data.profile["measures"][0]["key"]))
+                               profile=json.dumps(data.profile), watching=watching or data.profile["measures"][0]["key"]))
+        session.flush()
+        keep(session, note or f"Loaded {name[:120]}")
         session.commit()
     except Exception:
         session.rollback()

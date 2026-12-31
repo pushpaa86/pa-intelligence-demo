@@ -10,6 +10,7 @@ from app.agents.decision import decide
 from app.agents.forecaster import forecast_next_period
 from app.agents.investigator import investigate
 from app.agents.manager import label
+from app.agents.planner import biggest_problem
 from app.data_pipeline import WINDOW_WEEKS, all_rows, history, unnamed_note, weekly_table
 from app.importer import context
 from app.rooms import ROOMS, room
@@ -46,7 +47,9 @@ def _finding(body: ReportIn) -> dict:
         if not check(d, inv, m["unit"])["passed"]:
             raise HTTPException(status_code=409, detail="The report was held back, because a figure could not be traced to the data.")
     level = dec.get("confidence")
-    return {"name": label(body.product, body.region), "why": inv["explanation"] + note, "next": dec["recommendation"],
+    worth = biggest_problem(weekly_table(m["key"]), m, body.region, body.product)
+    return {"region": body.region, "product": body.product, "worth": worth["text"] if worth else "", "gain": worth["gain"] if worth else None,
+            "name": label(body.product, body.region), "why": inv["explanation"] + note, "next": dec["recommendation"],
             "confidence": level if level in ("low", "medium", "high") else "low"}
 
 

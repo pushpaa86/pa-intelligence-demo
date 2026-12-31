@@ -1,6 +1,6 @@
 # PA Intelligence
 
-**A team of 13 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
+**A team of 14 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
 
 ![The agents working through a review](docs/images/review.gif)
 
@@ -40,6 +40,7 @@ This project does the work of a first-line analyst, and one agent's only job is 
 | Bhavi | Forecaster: tests five methods on past weeks, uses the best | Claim high confidence on a short history |
 | Satya | Checker: traces every figure to the data | Pass a figure it cannot trace |
 | Nirnaya | Decision: one next step | Act on its own |
+| Kalpana | What-if planner: sliders for amount and price, with the break-even point | Promise a result or guess how customers will react |
 | Pushpanjali | Senior data analyst: a one-page report and dashboard | Release a page with a figure that does not match the data |
 | Prachar | Marketing: the step where a website loses people | Post, message or spend |
 | Gati | Operations: cancelled and late trips | Contact anyone or blame a person |
@@ -66,7 +67,7 @@ In GitHub Codespaces (nothing to install): **Code > Codespaces > Create codespac
 - Weekly figures show where and when something changed, not why.
 - It compares recent weeks with the weeks before, so a normal seasonal fall can still look urgent.
 - Official figures are for the UK only. Reviews must be in English.
-- There is no login yet, so do not put real customer data in it.
+- Signing in is off by default (`LOGIN_REQUIRED=1` turns it on) and has had no outside security review, so do not put real customer data in it.
 - The weather service is free for non-commercial use only.
 
 ## Data

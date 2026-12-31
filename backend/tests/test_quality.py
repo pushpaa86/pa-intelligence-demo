@@ -53,7 +53,8 @@ with TestClient(app) as c:
     out["examples"] = c.get("/data/options").json()["examples"]
     out["reviews"] = c.get("/research/topic", headers={"X-Room": "online"}).json()["reviews"]
     changes = [("/data/upload", {"name": "x", "csv": "a"}), ("/data/sample", {}), ("/data/settings", {}), ("/research/reviews", {}),
-               ("/research/reviews/sample", {}), ("/specialist/marketer/start", {}), ("/specialist/marketer/finish", {"outcome": "worked"})]
+               ("/research/reviews/sample", {}), ("/specialist/marketer/start", {}), ("/specialist/marketer/finish", {"outcome": "worked"}),
+               ("/history/backup", {}), ("/history/restore", {}), ("/history/back", {"version": 1})]
     out["refused"] = [c.post(p, json=b).status_code for p, b in changes]
     p = out["picks"]["taxi"]
     full = c.get("/analysis/full", params={"region": p["region"], "product": p["product"]}, headers={"X-Room": "taxi"})
@@ -68,7 +69,7 @@ def test_public_demo_is_read_only_and_holds_no_private_data(tmp_path):
     assert done.returncode == 0, done.stderr[-800:]
     out = json.loads(done.stdout.splitlines()[-1])
     assert out["demo"] and out["rooms"] == ["shop", "taxi", "hospital", "online", "research", "quality"]
-    assert out["refused"] == [403] * 7
+    assert out["refused"] == [403] * 10
     assert out["private_room"] == out["data"]["shop"]  # private floors do not exist here
     assert out["examples"] == [] and "public data" in out["reviews"]
     assert all(out["picks"].values()) and out["full"] == 200 and out["quality"] == 0

@@ -5,7 +5,7 @@ from contextvars import ContextVar
 
 from app.demo import DEMO
 
-CORE = ["manager", "data", "investigator", "forecaster", "checker", "decision", "analyst"]
+CORE = ["manager", "data", "investigator", "forecaster", "checker", "decision", "planner", "analyst"]
 
 ROOMS = {
     "practice": {"name": "Practice room", "about": "Examples to try the team on", "team": CORE + ["marketer", "operations"]},

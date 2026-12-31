@@ -184,16 +184,21 @@ def check_report(report: dict, rows: list[dict], m: dict, named: float = 0, ever
         same(f"the percentage for {x['name']}", x["pct"], p, 0.051)
         amounts.append(abs(change))
         percents.append(abs(p))
+    if report.get("worth"):
+        change, _ = _moved_twice(rows, report["worth"]["region"], report["worth"]["product"], m)
+        same("what a recovery is worth", report["worth"]["gain"], abs(change))
+        amounts.append(abs(change))
     f = report["forecast"]
     amounts += [v for v in [f["forecast"]] if v is not None]
     percents += [v for v in [f["average_miss_pct"]] if v is not None]
     if everything:
         percents += [100 - named / everything * 100, 1]  # "under 1%"
-    texts = [report.get("unrecorded", ""), report["headline"], report["detail"], report["weekly_note"], report["moves_note"], report["sure"]["text"]]
+    texts = [(report.get("worth") or {}).get("worth", ""), report.get("unrecorded", ""), report["headline"], report["detail"], report["weekly_note"], report["moves_note"], report["sure"]["text"]]
     texts += [tile["value"] for tile in report["tiles"] if tile["key"] not in ("better", "worse")]
     for text in texts:
         for x in report["moves"]:
             text = text.replace(x["name"], " ")
+        text = text.replace(report.get("about") or "\0", " ")
         for pattern, known, form in ((_POUNDS, amounts, "£{}"), (_PERCENT, percents + (amounts if m["unit"] == "%" else []), "{}%")):
             for raw in pattern.findall(text):
                 found += 1

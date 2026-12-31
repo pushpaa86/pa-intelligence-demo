@@ -14,10 +14,12 @@ from app.agents.checker import check, check_report
 from app.agents.forecaster import forecast_next_period
 from app.agents.llm import with_backup
 from app.agents.manager import review
+from app.agents.planner import biggest_problem, what_if
 from app.data_pipeline import find_change
 from app.importer import ImportProblem, convert, read_csv, read_excel
 
 OLD_DAYS = 21
+BACKUP_DAYS = 14
 
 
 def _file(columns: list[str], rows: list[list]) -> str:
@@ -81,6 +83,14 @@ def finished_report():
     page["tiles"][0]["change"] += 1
     return good and page["totals"]["now"] == 9220 and page["moves"][0]["name"] == "Mugs, UK" and not check_report(page, rows, m)["passed"], \
         "Pushpanjali's report gave the right total, and a wrong number put in on purpose was stopped."
+
+
+def planning():
+    _, table, m = _table(_shop_file(), "sales")
+    r = what_if(table, m, "UK", "Tea", -10, 25)
+    lost = biggest_problem(table, m, "UK", "Mugs")["gain"]
+    return (r["now"], r["then"]) == (1000, 1125) and "20.0%" in r["balance"] and lost == 500, \
+        "Kalpana worked out a price rise, and what a recovery is worth, to the pound."
 
 
 def calm():
@@ -153,6 +163,7 @@ def official_figures():
 
 CHECKS = [("Finds a fall in shop sales", shop), ("Finds cancelled trips", transport), ("Finds longer waiting times", health),
           ("Finished report is right", finished_report),
+          ("What-if sums are right", planning),
           ("Stays quiet when nothing changed", calm), ("Forecasts known patterns", forecasts), ("Catches a false number", false_number),
           ("Reads plain reviews", reviews), ("Refuses broken files", broken_files), ("Hides personal details", private_details),
           ("Keeps private figures inside", private_data), ("Official figures are reachable", official_figures)]
@@ -168,7 +179,17 @@ def freshness(rooms: list[dict], today: date) -> list[dict]:
     return out
 
 
-def run(rooms: list[dict], failed_tasks: int, today: date | None = None) -> dict:
+def backup_check(last: str | None, today: date) -> dict:
+    age = (today - date.fromisoformat(last[:10])).days if last else None
+    if age is None:
+        status, detail = "warn", "No backup has been downloaded yet. Open \"File history and backup\" and keep a copy on your own computer."
+    else:
+        status = "warn" if age > BACKUP_DAYS else "pass"
+        detail = f"The last backup was downloaded {age} {'day' if age == 1 else 'days'} ago." + (" Please download a new one." if age > BACKUP_DAYS else "")
+    return {"name": "A recent backup exists", "status": status, "detail": detail}
+
+
+def run(rooms: list[dict], failed_tasks: int, today: date | None = None, backup: str | None = None) -> dict:
     results = []
     for name, test in CHECKS:
         try:
@@ -182,6 +203,8 @@ def run(rooms: list[dict], failed_tasks: int, today: date | None = None) -> dict
             status, detail = "fail", f"It stopped with an error: {type(e).__name__}."
         results.append({"name": name, "status": status, "detail": detail})
     results += freshness(rooms, today or date.today())
+    if rooms:  # only real figures need a backup
+        results.append(backup_check(backup, today or date.today()))
     results.append({"name": "No failed tasks today", "status": "warn" if failed_tasks else "pass",
                     "detail": f"{failed_tasks} of today's tasks failed. See the daily log on each floor." if failed_tasks else "Every task the agents started today was finished."})
     count = {s: sum(r["status"] == s for r in results) for s in ("pass", "warn", "fail")}

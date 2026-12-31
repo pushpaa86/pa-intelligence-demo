@@ -10,6 +10,7 @@ from app.agents import tester
 from app.db import AgentRun, LoadedData, QualityReport, SessionLocal, WeeklyRecord
 from app.rooms import ROOMS
 from app.team import LONDON, record
+from app.versions import last_backup
 
 router = APIRouter(prefix="/quality", tags=["quality"])
 _REST = timedelta(minutes=1)
@@ -37,7 +38,7 @@ def run_now() -> dict:
                                                 AgentRun.room.in_(list(ROOMS)),
                                                 AgentRun.started >= now.replace(hour=0, minute=0, second=0, microsecond=0)).count()
         rooms = _real_rooms(session)
-        out = record("tester", f"Tested the team with {len(tester.CHECKS)} known answers", lambda: tester.run(rooms, failed, now.date()), at="quality")
+        out = record("tester", f"Tested the team with {len(tester.CHECKS)} known answers", lambda: tester.run(rooms, failed, now.date(), last_backup()), at="quality")
         session.add(QualityReport(made=now, report=json.dumps(out)))
         session.commit()
         return {**out, "when": now.isoformat(timespec="minutes"), "history": _history(session)}

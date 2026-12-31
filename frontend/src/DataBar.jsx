@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import DataCheck from './DataCheck.jsx'
+import FileHistory from './FileHistory.jsx'
 
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -19,6 +21,7 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
   const [sector, setSector] = useState('auto')
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [waiting, setWaiting] = useState(null) // a chosen file, until the person says add or replace
   const off = busy || loading
 
   useEffect(() => { call('/data/options').then(setOptions).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -42,8 +45,11 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
     e.target.value = ''
     if (!file) return
     if (file.size > 10_000_000) return setError('The file is too large. Please keep it under 10 MB.')
-    send('/data/upload', { name: file.name.replace(/\.(csv|xlsx)$/i, ''), sector, ...(await readFile(file)) })
+    const body = { name: file.name.replace(/\.(csv|xlsx)$/i, ''), sector, ...(await readFile(file)) }
+    if (info && !info.sample) return setWaiting(body)
+    send('/data/upload', body)
   }
+  const choose = (add) => { send('/data/upload', { ...waiting, add }); setWaiting(null) }
 
   return (
     <section className="databar" aria-label="Data">
@@ -65,6 +71,17 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
           <button onClick={() => input.current.click()} disabled={off}>{loading ? 'Loading…' : 'Upload CSV or Excel'}</button>
         </div>}
       </div>
+      {waiting && (
+        <div className="choice" role="group" aria-label="What to do with the new file">
+          <p><strong>{waiting.name}</strong>: add it to the figures already here, or replace them?</p>
+          <div className="databar-buttons">
+            <button className="primary" onClick={() => choose(true)} disabled={off}>Add these weeks</button>
+            <button onClick={() => choose(false)} disabled={off}>Replace everything</button>
+            <button onClick={() => setWaiting(null)} disabled={off}>Cancel</button>
+          </div>
+          <p className="mode">Adding keeps your older weeks. If a week is in both files, the new file is used. You can undo either one.</p>
+        </div>
+      )}
       {info && !demo && (
         <div className="databar-row settings">
           <label>Watching{' '}
@@ -86,6 +103,8 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
         </div>
       )}
       {demo && info && <p className="mode">Watching {info.measure.name.toLowerCase()}. A rise is {info.measure.good === 'up' ? 'good' : 'bad'} news here.</p>}
+      {info && <DataCheck call={call} info={info} />}
+      {!demo && <FileHistory call={call} busy={off} info={info} onChange={onChange} />}
       {info?.notes?.length > 0 && <p className="mode">{info.notes.join(' ')}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

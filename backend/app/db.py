@@ -100,6 +100,76 @@ class QualityReport(Base):
     report = Column(Text, nullable=False)  # JSON
 
 
+class DataVersion(Base):
+    """One saved state of a room's figures, so any change can be undone."""
+
+    __tablename__ = "data_versions"
+
+    id = Column(Integer, primary_key=True)
+    room = Column(String, nullable=False, index=True)
+    made = Column(DateTime, nullable=False)  # London time
+    note = Column(Text, nullable=False)
+    weeks = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)  # compressed JSON
+
+
+class Prediction(Base):
+    """One forecast for one week, kept so it can be marked later."""
+
+    __tablename__ = "predictions"
+
+    id = Column(Integer, primary_key=True)
+    room = Column(String, nullable=False, index=True)
+    measure = Column(String, nullable=False)
+    region = Column(String, nullable=False)
+    product = Column(String, nullable=False)
+    week = Column(Date, nullable=False)
+    value = Column(Float, nullable=False)
+    confidence = Column(String)
+    made = Column(DateTime, nullable=False)  # London time
+
+
+class Person(Base):
+    """Someone who may sign in. The password itself is never stored."""
+
+    __tablename__ = "people"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+    email = Column(String, nullable=False, unique=True)
+    password = Column(String, nullable=False)  # salt$hash
+    role = Column(String, nullable=False)  # owner, editor, viewer
+    floors = Column(Text, nullable=False, default="[]")  # JSON list
+    must_change = Column(Boolean, nullable=False, default=True)
+
+
+class SignIn(Base):
+    __tablename__ = "sign_ins"
+
+    token = Column(String, primary_key=True)  # hash of the token in the browser's cookie
+    person = Column(Integer, nullable=False, index=True)
+    expires = Column(DateTime, nullable=False)  # UTC
+
+
+class Attempt(Base):
+    """A wrong password, kept for 15 minutes."""
+
+    __tablename__ = "attempts"
+
+    id = Column(Integer, primary_key=True)
+    key = Column(String, nullable=False, index=True)
+    at = Column(DateTime, nullable=False)  # UTC
+
+
+class Note(Base):
+    """Small facts about the app itself, such as when a backup was last downloaded."""
+
+    __tablename__ = "notes"
+
+    key = Column(String, primary_key=True)
+    value = Column(Text, nullable=False)
+
+
 class ReviewFile(Base):
     __tablename__ = "review_files"
 

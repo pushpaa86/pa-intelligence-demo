@@ -102,7 +102,7 @@ export default function Report({ person, state, show }) {
           </div>
           <div className="findings">
             <div><h3>What the team looked into{r.about && `: ${r.about}`}</h3><p>{words(r.why)}</p></div>
-            <div><h3>What to do next</h3><ul>{r.next.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            <div><h3>What to do next</h3><ul>{r.next.map((x) => <li key={x}>{x}</li>)}</ul>{r.worth && <p>{r.worth.worth}</p>}</div>
             <div><h3>How sure we are <span className={`badge ${r.sure.level}`}>{r.sure.level} confidence</span></h3><p>{r.sure.text}</p></div>
           </div>
           <details className="no-print">

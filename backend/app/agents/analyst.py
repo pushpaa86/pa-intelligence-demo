@@ -184,6 +184,7 @@ def write(rows: pd.DataFrame, table: pd.DataFrame, m: dict, forecast: dict, find
         "headline": _headline(t, m), "detail": _price(t, m).strip(), "totals": t, "tiles": _tiles(t, found, forecast, m),
         "forecast": {k: forecast.get(k) for k in ("forecast", "confidence", "average_miss_pct")},
         "weekly_note": _weekly_note(t, m), "moves": _shown(found), "compared": len(found), "too_small": small, "moves_note": _moves_note(found, small, m),
+        "worth": {k: finding[k] for k in ("region", "product", "worth", "gain")} if finding and finding.get("gain") else None,
         "about": finding["name"] if finding else None,
         "why": (finding["why"] if finding else "The team did not look into one item this time.") + " The figures show where and when, not the reason.",
         "next": [finding["next"] if finding else "Keep watching these figures each week.", *also],

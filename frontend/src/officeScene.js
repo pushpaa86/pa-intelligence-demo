@@ -16,6 +16,7 @@ const CAST = {
   marketer: { x: 432, y: 208, skin: '#a9704a', hair: '#1d1517', top: '#ef7d32', trim: '#ffe3c9', style: 'short' },
   operations: { x: 432, y: 114, skin: '#9c6340', hair: '#17110f', top: '#5b6ee1', trim: '#dfe3ff', style: 'short', glasses: true },
   analyst: { x: 432, y: 208, skin: '#b9794f', hair: '#1c1413', top: '#a8326e', trim: '#f4d58a', style: 'long', glasses: true },
+  planner: { x: 432, y: 114, skin: '#c98d62', hair: '#33211b', top: '#7d9a2b', trim: '#fff0c2', style: 'plait' },
   season: { x: 70, y: 208, skin: '#c08358', hair: '#2a1b18', top: '#2f9e63', trim: '#f4d58a', style: 'plait' },
   voice: { x: 192, y: 208, skin: '#a86f48', hair: '#1f1715', top: '#c94f7c', trim: '#ffd7e6', style: 'long' },
   sector: { x: 314, y: 208, skin: '#8f5c3b', hair: '#17110f', top: '#3b5fa8', trim: '#d6e4ff', style: 'short', beard: true, glasses: true },
@@ -41,7 +42,7 @@ const WALLS = { 1: ['#dff0ee', '#c5e0dc'], 2: ['#e4f1d9', '#cbe2b8'], 3: ['#dfe6
 function seat(id, team) {
   const { x, y } = CAST[id], wide = team.length > 8
   if (id === 'analyst' && !wide) return { x, y: team.includes('marketer') ? 114 : 208 }
-  return { x: !wide ? x : id === 'analyst' ? 428 : { 70: 52, 192: 146, 314: 240, 432: 334 }[x], y }
+  return { x: !wide ? x : id === 'analyst' || id === 'planner' ? 428 : { 70: 52, 192: 146, 314: 240, 432: 334 }[x], y }
 }
 
 const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -237,6 +238,7 @@ function drawDesk(c, a, id, t) {
   else if (id === 'forecaster') { r('#fff', x + 58, y - 9, 13, 10); ['#1aa3ad', '#e0a020', '#d1495b'].forEach((b, i) => r(b, x + 60 + i * 3, y - 2 - i * 2, 2, 2 + i * 2)) }
   else if (id === 'operations') { r('#ffd968', x + 58, y - 4, 13, 4); r('#ffd968', x + 61, y - 7, 7, 3); r('#34243f', x + 60, y, 3, 1); r('#34243f', x + 66, y, 3, 1) }
   else if (id === 'marketer') { r('#ef7d32', x + 60, y - 7, 3, 6); r('#ffb27a', x + 63, y - 9, 5, 10); r('#34243f', x + 61, y - 1, 2, 3) }
+  else if (id === 'planner') { r('#ffd968', x + 60, y - 10, 8, 7); r('#fff0c2', x + 62, y - 9, 3, 3); r('#9aa3b8', x + 62, y - 3, 4, 3) }
   else if (id === 'analyst') { r('#34243f', x + 56, y - 12, 16, 12); r('#fff', x + 57, y - 11, 14, 10); ['#2a78d6', '#e34948', '#2a78d6', '#2a78d6'].forEach((b, i) => r(b, x + 58 + i * 3, y - 3 - [3, 2, 5, 6][i], 2, [4, 3, 6, 7][i])) }
   else if (id === 'season') { r('#ffd968', x + 59, y - 8, 8, 8); r('#fff', x + 63, y - 4, 9, 5) }
   else if (id === 'voice') { r('#fff', x + 57, y - 9, 13, 8); r('#fff', x + 60, y - 1, 3, 2); r('#c94f7c', x + 60, y - 7, 7, 1); r('#c94f7c', x + 60, y - 4, 5, 1) }

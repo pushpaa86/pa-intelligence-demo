@@ -3,16 +3,18 @@ import AgentCard from './AgentCard.jsx'
 import DailyLog from './DailyLog.jsx'
 import DataBar from './DataBar.jsx'
 import ActionCard from './ActionCard.jsx'
+import People from './People.jsx'
 import QualityFloor from './QualityFloor.jsx'
 import Report from './Report.jsx'
 import ResearchFloor from './ResearchFloor.jsx'
 import Scene from './Scene.jsx'
+import WhatIf from './WhatIf.jsx'
 import Welcome from './Welcome.jsx'
 import { SeasonNote, SectorNote, VoiceNote } from './ResearchNotes.jsx'
 import { createOffice } from './officeScene.js'
 
 const IDLE = { status: 'idle', data: null }
-const START = { manager: IDLE, data: IDLE, investigator: IDLE, forecaster: IDLE, checker: IDLE, decision: IDLE, marketer: IDLE, operations: IDLE, analyst: IDLE }
+const START = { manager: IDLE, data: IDLE, investigator: IDLE, forecaster: IDLE, checker: IDLE, decision: IDLE, marketer: IDLE, operations: IDLE, analyst: IDLE, planner: IDLE }
 const MIN_VISIBLE_MS = 1400 // replies can take milliseconds; hold each step long enough to see
 
 // A figure the way a person would write it: £1,234, 48 trips, 18.2 days.
@@ -37,6 +39,7 @@ async function callIn(room, path, options = {}) {
     throw new Error('Could not reach the API. Is the backend running?')
   }
   const body = await res.json().catch(() => null)
+  if (res.status === 401) window.dispatchEvent(new Event('signed-out'))
   if (!res.ok || !body) {
     throw Object.assign(new Error(typeof body?.detail === 'string' ? body.detail : `The API returned an error (${res.status}).`), { status: res.status })
   }
@@ -59,9 +62,11 @@ function Chart({ series, m }) {
   )
 }
 
-export default function App() {
+export default function App({ person, onSignOut }) {
   const [room, setRoom] = useState(() => {
-    try { return localStorage.getItem('room') || 'practice' } catch { return 'practice' }
+    let last = 'practice'
+    try { last = localStorage.getItem('room') || last } catch { /* only a convenience */ }
+    return person && !person.floors.includes(last) ? person.floors[0] : last
   })
   const [rooms, setRooms] = useState([])
   const [demo, setDemo] = useState(false)
@@ -78,6 +83,7 @@ export default function App() {
   const shared = { callIn, running, setRunning, onRooms: known }
   return (
     <main>
+      {person && <p className="signed-in">Signed in as {person.name} <button onClick={onSignOut}>Sign out</button></p>}
       <h1>PA Intelligence</h1>
       <p className="sub">A team of agents finds what changed in your weekly figures, checks its own numbers and suggests one next step. You make the final decision.</p>
       {demo && <Welcome />}
@@ -93,6 +99,7 @@ export default function App() {
         : room === 'quality'
           ? <QualityFloor {...shared} />
           : <Office key={room} room={room} demo={demo} {...shared} />}
+      {person?.role === 'owner' && <People callIn={callIn} rooms={rooms} me={person} />}
     </main>
   )
 }
@@ -111,6 +118,7 @@ function Office({ room, demo, running, setRunning, onRooms }) {
   const [empty, setEmpty] = useState(false)
   const [floor, setFloor] = useState('work')
   const [sign, setSign] = useState(null)
+  const [marks, setMarks] = useState(null) // how earlier forecasts turned out
   const [notes, setNotes] = useState(null) // what the research floor found for this item
   const asked = useRef(0)
 
@@ -130,6 +138,8 @@ function Office({ room, demo, running, setRunning, onRooms }) {
     call('/data').then((d) => { setInfo(d); loadCombos() })
       .catch((e) => (e.status === 404 ? setEmpty(true) : setError(e.message)))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (info) call('/forecasts/marked').then(setMarks).catch(() => {}) }, [info, runs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function newData(next) {
     setInfo(next)
@@ -288,6 +298,10 @@ function Office({ room, demo, running, setRunning, onRooms }) {
     setAgents((a) => ({ ...a, manager: { status: 'done', data: { ...a.manager.data, report } } }))
     floor.done('manager', 'Report ready!')
     askResearch(query)
+    if (team.planner) {
+      await floor.handOff('manager', 'planner')
+      await work('planner', 'Asking what if', (d) => (d.suggestion ? 'Worth fixing!' : 'All good here'), () => call(`/planner/worth${query}`))
+    }
     return { region, product, investigation, decision }
   }
 
@@ -335,6 +349,8 @@ function Office({ room, demo, running, setRunning, onRooms }) {
       <Scene canvas={canvas} office={office} view={floor} label="Virtual office." />
 
       {team.analyst && <Report person={team.analyst} state={agents.analyst} show={show} />}
+
+      {team.planner && info && combos.length > 0 && <WhatIf person={team.planner} state={agents.planner} call={call} info={info} combos={combos} picked={task} show={show} />}
 
       <div className="cards">
         <AgentCard {...who('manager', 'Manager')}>
@@ -384,6 +400,12 @@ function Office({ room, demo, running, setRunning, onRooms }) {
               : <>Next week: <strong>{show(forecaster.data.forecast, m)}</strong>. {forecaster.data.warning}
                 {forecaster.data.tested_on_weeks > 0 && <span className="mode"> Method: {forecaster.data.method}. Tested on {forecaster.data.tested_on_weeks} past weeks, it was out by {forecaster.data.average_miss_pct}% on average.</span>}</>}
           </p>
+          {marks && (marks.checked > 0
+            ? <>
+              <p className="mode">My record: {marks.checked} earlier {marks.checked === 1 ? 'forecast has' : 'forecasts have'} now been marked{marks.miss_pct != null && <>, out by <strong>{marks.miss_pct}%</strong> overall</>}.</p>
+              <ul className="track">{marks.latest.slice(0, 3).map((x) => <li key={x.week + x.region + x.product}>{shortDates(x.week)}, {label(x.product, x.region)}: I said {show(x.forecast, m)}, it was {show(x.real, m)}.</li>)}</ul>
+            </>
+            : <p className="mode">I keep this forecast and mark it when you add the real week.</p>)}
         </AgentCard>
         <AgentCard {...who('checker', 'Checker')}>
           <p>

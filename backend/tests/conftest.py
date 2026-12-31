@@ -13,7 +13,7 @@ import pytest
 
 _tmp_db_fd, _tmp_db_path = tempfile.mkstemp(suffix=".db")
 os.close(_tmp_db_fd)
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db_path}"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp_db_path}"  # TEST_DATABASE_URL: an empty Postgres database
 
 
 @pytest.fixture(scope="session", autouse=True)
