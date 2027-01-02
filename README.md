@@ -1,6 +1,10 @@
 # PA Intelligence
 
-**A team of 16 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
+**A team of 16 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital, a website or an Instagram page, and it is shown as a virtual office where you can watch each agent work.
+
+[![The front page of PA Intelligence](docs/images/home.png)](https://pa-intelligence.onrender.com)
+
+**[Open the live demo](https://pa-intelligence.onrender.com)**. It is on a free plan, so the first visit can take about a minute.
 
 ![The agents working through a review](docs/images/review.gif)
 
