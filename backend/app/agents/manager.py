@@ -49,7 +49,7 @@ def review(table: pd.DataFrame, m: dict = RETAIL_SALES, leave_out: dict | None =
     if left:
         reason += " Left out: " + "; ".join(f"{k} ({why})" for k, why in left.items()) + "."
     return {"checked": len(items), "skipped": skipped, "counts": counts, "pick": pick,
-            "reason": reason, "problems": problems[:5]}
+            "reason": reason, "problems": problems[:5], "best": wins[0] if wins else None}
 
 
 def report(region: str, product: str, decision: dict, checked: dict) -> dict:

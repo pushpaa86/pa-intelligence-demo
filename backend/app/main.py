@@ -2,17 +2,20 @@ from dotenv import load_dotenv
 
 load_dotenv()  # picks up backend/.env locally; no-op if using Codespaces secrets
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
 from app import auth as login
+from app import shopify
 from app.agents.llm import has_key
 from app.demo import read_only
+from app.faults import note_crash
 from app.importer import NoData
 from app.rooms import RoomMiddleware
-from app.routers import analysis, analyst, auth, data, history, manager, planner, quality, research, specialists, team
+from app.routers import analysis, analyst, ask, auth, data, history, manager, planner, quality, research, shop, social, specialists, team, today
 from app.seed import seed_if_empty
 
 
@@ -21,7 +24,10 @@ async def lifespan(_app):
     seed_if_empty()
     if login.required():
         print(f"Sign-in is on. Setup code for the first owner: {login.SETUP_CODE}", flush=True)
+    reading = asyncio.create_task(shopify.keep_reading()) if shopify.on() else None
     yield
+    if reading:
+        reading.cancel()
 
 
 app = FastAPI(
@@ -44,6 +50,14 @@ def empty_room(_request, e):
     return JSONResponse(status_code=404, content={"detail": str(e)})
 
 
+@app.exception_handler(Exception)
+def broke(request, e):
+    """Anything nobody expected. The person gets a plain sentence, and the office gets a note."""
+    route = request.scope.get("route")
+    note_crash(e, f"{request.method} {route.path if route else 'unknown'}", request.headers.get("x-room", ""))
+    return JSONResponse(status_code=500, content={"detail": "Something in the app broke. Your figures are safe, and a note of it has been kept. Please try again."})
+
+
 app.include_router(analysis.router)
 app.include_router(team.router)
 app.include_router(manager.router)
@@ -54,7 +68,11 @@ app.include_router(analyst.router)
 app.include_router(history.router)
 app.include_router(auth.router)
 app.include_router(planner.router)
+app.include_router(ask.router)
+app.include_router(social.router)
 app.include_router(quality.router)
+app.include_router(today.router)
+app.include_router(shop.router)
 
 
 @app.get("/")

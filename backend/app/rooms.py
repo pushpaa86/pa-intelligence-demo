@@ -5,13 +5,14 @@ from contextvars import ContextVar
 
 from app.demo import DEMO
 
-CORE = ["manager", "data", "investigator", "forecaster", "checker", "decision", "planner", "analyst"]
+CORE = ["manager", "data", "investigator", "forecaster", "checker", "decision", "planner", "analyst", "answerer"]
 
 ROOMS = {
     "practice": {"name": "Practice room", "about": "Examples to try the team on", "team": CORE + ["marketer", "operations"]},
     "web": {"name": "Team Website", "about": "Goal: more visitors who buy", "team": CORE + ["marketer"]},
     "transport": {"name": "Team Transport", "about": "Goal: more trips, fewer cancelled and late ones",
                   "team": CORE + ["operations"]},
+    "social": {"name": "Team Social", "about": "Instagram and YouTube: what to post next", "team": ["social"]},
     "research": {"name": "Research Team", "about": "Holidays, weather, official figures and reviews",
                  "team": ["season", "voice", "sector"]},
     "quality": {"name": "Quality Team", "about": "Tests the other teams every day", "team": ["tester"]},
@@ -22,6 +23,7 @@ if DEMO:  # one floor for each kind of business, each with its own example
         "taxi": {"name": "Taxi company", "about": "Made-up example", "team": CORE + ["operations"]},
         "hospital": {"name": "Hospital clinics", "about": "Made-up example", "team": CORE},
         "online": {"name": "Clothes website", "about": "Made-up visits, real public reviews", "team": CORE + ["marketer"]},
+        "social": {"name": "Instagram and YouTube", "about": "Made-up cooking page", "team": ["social"]},
         "research": ROOMS["research"],
         "quality": ROOMS["quality"],
     }

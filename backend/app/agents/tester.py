@@ -4,12 +4,13 @@ but the date of the latest week. She never changes anything."""
 
 import csv
 import io
-from datetime import date, timedelta
+import random
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
 from app import web
-from app.agents import analyst, operations, sector, voice
+from app.agents import analyst, answerer, operations, social, sector, voice
 from app.agents.checker import check, check_report
 from app.agents.forecaster import forecast_next_period
 from app.agents.llm import with_backup
@@ -93,6 +94,25 @@ def planning():
         "Kalpana worked out a price rise, and what a recovery is worth, to the pound."
 
 
+def questions():
+    data, table, m = _table(_shop_file(), "sales")
+    ctx = {**data.profile, "measure": m}
+    ask = lambda q: answerer.answer(q, ctx, {"sales": table})[0]
+    total, fall, unknown = ask("How much did Mugs make in the latest 4 weeks?"), ask("Why did sales fall?"), ask("How much profit did we make?")
+    return "£2,000" in total["answer"] and fall["look"] == {"region": "UK", "product": "Mugs"} and unknown["kind"] == "not sure", \
+        "Uttara gave the right total, found the item that fell, and said so when the file could not answer."
+
+
+def posts():
+    luck, now = random.Random(5), datetime(2026, 12, 20, 12)
+    page = [{"posted": now - timedelta(days=3 + i), "title": "x", "topic": t, "seconds": 30.0, "views": float(round(luck.uniform(700, 1300) * (4 if t == "Snacks" else 1))), **dict.fromkeys(("likes", "comments", "saves", "shares", "follows", "watched"))}
+            for i, t in enumerate(luck.choice(["Snacks", "Sweets", "Tips"]) for _ in range(60))]
+    plain = [{**p, "views": float(round(luck.uniform(700, 1300)))} for p in page]
+    found, quiet = social.study(page, now), social.study(plain, now)
+    return found["suggestion"]["topic"] == "Snacks" and not social.check(found, page, now) and not any(c["verdict"] == "clear" for c in quiet["compared"]), \
+        "Chitra found the topic that does better, and stayed quiet when every topic was the same."
+
+
 def calm():
     text = _file(["date", "product", "units", "revenue"], [[w, "Tea", 10, 100 + i % 2] for i, w in enumerate(_weeks())])
     _, table, m = _table(text, "sales")
@@ -164,6 +184,8 @@ def official_figures():
 CHECKS = [("Finds a fall in shop sales", shop), ("Finds cancelled trips", transport), ("Finds longer waiting times", health),
           ("Finished report is right", finished_report),
           ("What-if sums are right", planning),
+          ("Answers typed questions", questions),
+          ("Studies reels and videos", posts),
           ("Stays quiet when nothing changed", calm), ("Forecasts known patterns", forecasts), ("Catches a false number", false_number),
           ("Reads plain reviews", reviews), ("Refuses broken files", broken_files), ("Hides personal details", private_details),
           ("Keeps private figures inside", private_data), ("Official figures are reachable", official_figures)]
@@ -189,7 +211,7 @@ def backup_check(last: str | None, today: date) -> dict:
     return {"name": "A recent backup exists", "status": status, "detail": detail}
 
 
-def run(rooms: list[dict], failed_tasks: int, today: date | None = None, backup: str | None = None) -> dict:
+def run(rooms: list[dict], failed_tasks: int, today: date | None = None, backup: str | None = None, broke: int = 0) -> dict:
     results = []
     for name, test in CHECKS:
         try:
@@ -207,6 +229,8 @@ def run(rooms: list[dict], failed_tasks: int, today: date | None = None, backup:
         results.append(backup_check(backup, today or date.today()))
     results.append({"name": "No failed tasks today", "status": "warn" if failed_tasks else "pass",
                     "detail": f"{failed_tasks} of today's tasks failed. See the daily log on each floor." if failed_tasks else "Every task the agents started today was finished."})
+    results.append({"name": "The app did not break today", "status": "warn" if broke else "pass",
+                    "detail": f"{broke} {'kind' if broke == 1 else 'kinds'} of error today. The details are at the top of the page." if broke else "No errors were noted today."})
     count = {s: sum(r["status"] == s for r in results) for s in ("pass", "warn", "fail")}
     if count["fail"]:
         summary = f"{count['fail']} of {len(results)} checks failed. Please fix these before you trust the advice."

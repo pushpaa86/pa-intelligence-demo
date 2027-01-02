@@ -1,6 +1,6 @@
 # PA Intelligence
 
-**A team of 14 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
+**A team of 16 agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step.** It works for a shop, a taxi company, a hospital or a website, and it is shown as a virtual office where you can watch each agent work.
 
 ![The agents working through a review](docs/images/review.gif)
 
@@ -41,6 +41,8 @@ This project does the work of a first-line analyst, and one agent's only job is 
 | Satya | Checker: traces every figure to the data | Pass a figure it cannot trace |
 | Nirnaya | Decision: one next step | Act on its own |
 | Kalpana | What-if planner: sliders for amount and price, with the break-even point | Promise a result or guess how customers will react |
+| Uttara | Answers questions typed in plain words | Guess, or show a figure that cannot be traced to the data |
+| Chitra | Studies Instagram and YouTube posts and suggests one test | Promise views, or call luck a pattern |
 | Pushpanjali | Senior data analyst: a one-page report and dashboard | Release a page with a figure that does not match the data |
 | Prachar | Marketing: the step where a website loses people | Post, message or spend |
 | Gati | Operations: cancelled and late trips | Contact anyone or blame a person |

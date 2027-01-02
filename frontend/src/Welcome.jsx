@@ -8,7 +8,7 @@ export default function Welcome() {
       </p>
       <p>
         Every figure here is made up or public, and nothing can be uploaded. The same agents work for a shop, a taxi company,
-        a hospital or a website.
+        a hospital, a website or an Instagram page.
       </p>
       <p>
         A project by Pushpanjali Mamidakula: <a href="https://pushpaa86.github.io">portfolio</a>,{' '}

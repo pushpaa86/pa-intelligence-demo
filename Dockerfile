@@ -4,7 +4,7 @@ WORKDIR /site
 COPY frontend/package.json ./
 RUN npm install --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+RUN VITE_SITE=1 npm run build
 
 FROM python:3.12-slim
 WORKDIR /srv/backend

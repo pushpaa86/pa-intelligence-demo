@@ -35,8 +35,10 @@ def _week(d) -> str:
     return f"{d.day} {d:%B %Y}"
 
 
-def look(m: dict, sample: bool = False, today: date | None = None) -> dict:
+def look(m: dict, sample: bool = False, today: date | None = None, leave_out: dict | None = None) -> dict:
+    """`leave_out` names items the team already ignores, such as our own test visits."""
     df = clean(load_records(m["key"]))
+    df = df if df.empty else df[~df["product"].isin(leave_out or {})]
     if df.empty:
         return {"checks": [], "summary": "There are no figures to check.", "level": "low"}
     checks = []

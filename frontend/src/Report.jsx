@@ -79,7 +79,7 @@ export default function Report({ person, state, show }) {
           <span className={`pill status-${status}`} role="status">{LABEL[status]}</span>
         </div>
       </header>
-      {!r && <p className="mode">{status === 'error' ? 'The report was not released. The reason is shown above.' : "Start today's review. When the team has finished and the figures are checked, the report appears here."}</p>}
+      {!r && <p className="mode">{status === 'error' ? 'The report was not released. The reason is shown above.' : "No report yet. Go to your team and start today's review. When the figures are checked, the report appears here."}</p>}
       {r && (
         <>
           <p className="headline">{r.headline}</p>

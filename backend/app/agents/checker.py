@@ -213,3 +213,52 @@ def check_report(report: dict, rows: list[dict], m: dict, named: float = 0, ever
             if not _matches(hit.group(0).rstrip(","), amounts):
                 problems.append(hit.group(0))
     return {"passed": not problems, "figures_checked": found, "problems": problems}
+
+
+def check_answer(texts: list[str], facts: list[dict], raw: dict[str, list[dict]], names: set[str], known: list, unit: str = "") -> dict:
+    """Uttara's answer. Each fact is worked out again from the raw rows with plain sums and none of
+    her code. Then every number in her words must be one of the facts that came out the same."""
+    good, problems, found = [], [], 0
+    for i, f in enumerate(facts):
+        found += f["op"] != "given"  # another agent's forecast is passed on, not checked
+        op, said = f["op"], f["value"]
+        if op in ("sum", "mean", "each", "count"):
+            who, days = set(f["who"]), set(f["days"])
+            mine = [r for r in raw[f["key"]] if (r["region"], r["product"]) in who and r["date"] in days]
+            values, counts = [r["value"] for r in mine], [r["count"] or 0 for r in mine]
+            if op == "mean":
+                true = sum(values) / len(values)
+            elif op == "count":
+                true = sum(counts)
+            elif op == "each":
+                true = sum(values) / sum(counts)
+            elif not f.get("average"):
+                true = sum(values)
+            else:
+                true = sum(v * n for v, n in zip(values, counts)) / sum(counts) if f.get("weighed") and sum(counts) > 0 else sum(values) / len(values) if values else 0
+        else:
+            a, b = f.get("a"), f.get("b")
+            true = {"pct": lambda: (b - a) / a * 100, "gap": lambda: abs(a - b), "share": lambda: a / b * 100 if b else 0,
+                    "over": lambda: a / b, "times": lambda: a * b, "given": lambda: said}[op]()
+            earlier = [g["value"] for g in facts[:i]]
+            if op in ("pct", "gap", "share", "over", "times") and not all(any(_close(x, e) for e in earlier) or (op in ("over", "times") and x == b) for x in (a, b)):
+                problems.append(op)  # it must be made from numbers that were checked themselves
+        if _close(said, true, 0.051 if op == "pct" else 0.011):
+            good.append(abs(true))
+        else:
+            problems.append(op)
+    allowed = good + [abs(float(k)) for k in known]
+    for text in texts:
+        for name in sorted(names, key=len, reverse=True):
+            text = text.replace(name, " ")
+        for pattern in (_POUNDS, _PERCENT):
+            for x in pattern.findall(text):
+                if not _matches(x, allowed):
+                    problems.append(x)
+            text = pattern.sub(" ", text)
+        for hit in _BARE.finditer(_DATE.sub(" ", text)):
+            x = hit.group(0).rstrip(",")
+            value = float(x.replace(",", ""))
+            if not (value <= SMALL and value.is_integer()) and not _matches(x, allowed):
+                problems.append(x)
+    return {"passed": not problems, "figures_checked": found, "problems": problems}

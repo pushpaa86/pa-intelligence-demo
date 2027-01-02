@@ -151,7 +151,7 @@ async def guard(request: Request):
         return
     if room() not in me["floors"]:
         raise HTTPException(status_code=403, detail="You do not have access to this floor.")
-    if me["role"] == "viewer" and request.method != "GET" and path not in ALLOWED:
+    if me["role"] == "viewer" and request.method != "GET" and path not in ALLOWED | {"/faults/browser"}:
         raise HTTPException(status_code=403, detail="You can look, but not change anything. Please ask an owner.")
 
 

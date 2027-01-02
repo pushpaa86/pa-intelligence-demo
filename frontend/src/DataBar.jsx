@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DataCheck from './DataCheck.jsx'
+import Shop from './Shop.jsx'
 import FileHistory from './FileHistory.jsx'
 
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -19,6 +20,7 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
   const input = useRef(null)
   const [options, setOptions] = useState({ sectors: [], examples: [] })
   const [sector, setSector] = useState('auto')
+  const [business, setBusiness] = useState('') // their own word, when no sector fits
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [waiting, setWaiting] = useState(null) // a chosen file, until the person says add or replace
@@ -45,7 +47,7 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
     e.target.value = ''
     if (!file) return
     if (file.size > 10_000_000) return setError('The file is too large. Please keep it under 10 MB.')
-    const body = { name: file.name.replace(/\.(csv|xlsx)$/i, ''), sector, ...(await readFile(file)) }
+    const body = { name: file.name.replace(/\.(csv|xlsx)$/i, ''), sector, business: sector === 'general' ? business.trim() : '', ...(await readFile(file)) }
     if (info && !info.sample) return setWaiting(body)
     send('/data/upload', body)
   }
@@ -67,6 +69,7 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
             <option value="auto">Any sector (work it out)</option>
             {options.sectors.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
           </select>
+          {sector === 'general' && <input type="text" aria-label="What is your shop or business?" placeholder="What is your business?" maxLength={60} value={business} disabled={off} onChange={(e) => setBusiness(e.target.value)} />}
           <input ref={input} type="file" accept=".csv,.xlsx,text/csv" onChange={pick} hidden aria-label="CSV or Excel file" />
           <button onClick={() => input.current.click()} disabled={off}>{loading ? 'Loading…' : 'Upload CSV or Excel'}</button>
         </div>}
@@ -103,6 +106,7 @@ export default function DataBar({ demo, call, busy, info, onChange }) {
         </div>
       )}
       {demo && info && <p className="mode">Watching {info.measure.name.toLowerCase()}. A rise is {info.measure.good === 'up' ? 'good' : 'bad'} news here.</p>}
+      {!demo && <Shop call={call} busy={off} onChange={onChange} />}
       {info && <DataCheck call={call} info={info} />}
       {!demo && <FileHistory call={call} busy={off} info={info} onChange={onChange} />}
       {info?.notes?.length > 0 && <p className="mode">{info.notes.join(' ')}</p>}

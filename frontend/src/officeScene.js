@@ -17,9 +17,11 @@ const CAST = {
   operations: { x: 432, y: 114, skin: '#9c6340', hair: '#17110f', top: '#5b6ee1', trim: '#dfe3ff', style: 'short', glasses: true },
   analyst: { x: 432, y: 208, skin: '#b9794f', hair: '#1c1413', top: '#a8326e', trim: '#f4d58a', style: 'long', glasses: true },
   planner: { x: 432, y: 114, skin: '#c98d62', hair: '#33211b', top: '#7d9a2b', trim: '#fff0c2', style: 'plait' },
+  answerer: { x: 432, y: 208, skin: '#b87b50', hair: '#2a1b18', top: '#b9603a', trim: '#f6efe0', style: 'curly', glasses: true },
   season: { x: 70, y: 208, skin: '#c08358', hair: '#2a1b18', top: '#2f9e63', trim: '#f4d58a', style: 'plait' },
   voice: { x: 192, y: 208, skin: '#a86f48', hair: '#1f1715', top: '#c94f7c', trim: '#ffd7e6', style: 'long' },
   sector: { x: 314, y: 208, skin: '#8f5c3b', hair: '#17110f', top: '#3b5fa8', trim: '#d6e4ff', style: 'short', beard: true, glasses: true },
+  social: { x: 192, y: 208, skin: '#c08358', hair: '#2a1a1c', top: '#d1495b', trim: '#ffe3c9', style: 'long' },
   tester: { x: 192, y: 208, skin: '#b87b50', hair: '#2b1d1a', top: '#1aa3ad', trim: '#fff0c2', style: 'bun', glasses: true },
 }
 
@@ -38,9 +40,11 @@ const SPOTS = [
 // Each floor has its own wall colours: top and bottom.
 const WALLS = { 1: ['#dff0ee', '#c5e0dc'], 2: ['#e4f1d9', '#cbe2b8'], 3: ['#dfe6f7', '#c3cfec'], 4: ['#f7e6cf', '#ecd0a8'], 5: ['#e9e2f5', '#d3c6ea'], 6: ['#f5dfe3', '#ebc3cb'] }
 
-// Eight desks, or ten narrower ones when the team is bigger. The analyst takes whichever end desk is free.
+// Eight desks, or ten or twelve narrower ones when the team is bigger. The analyst and Uttara take whichever desk is free.
 function seat(id, team) {
   const { x, y } = CAST[id], wide = team.length > 8
+  if (team.length > 10) return { x: id === 'answerer' || id === 'marketer' ? 358 : id === 'planner' || id === 'analyst' ? 438 : { 70: 42, 192: 121, 314: 200, 432: 279 }[x], y: id === 'answerer' ? 114 : y }
+  if (id === 'answerer') return { x: wide ? 334 : x, y: team.includes('operations') ? 208 : 114 }
   if (id === 'analyst' && !wide) return { x, y: team.includes('marketer') ? 114 : 208 }
   return { x: !wide ? x : id === 'analyst' || id === 'planner' ? 428 : { 70: 52, 192: 146, 314: 240, 432: 334 }[x], y }
 }
@@ -138,7 +142,11 @@ function drawRoom(c, team, number) {
     r('rgba(60,30,20,.16)', x - 24, 124, 52, 4); r('#2c3046', x - 24, 72, 48, 54); r('#3d4259', x - 21, 75, 42, 48)
     for (let row = 0; row < 4; row++) { r('#17223b', x - 18, 78 + row * 11, 36, 8); for (let i = 0; i < 5; i++) r((i * 3 + row) % 7 ? '#8ff0c4' : '#ffd968', x - 15 + i * 6, 81 + row * 11, 3, 2) }
   }
-  if (team.includes('tester')) { [70, 192, 314, 432].forEach(rack); shelf(188, 314); shelf(188, 70); shelf(188) } else {
+  const phone = (x) => { // a big phone playing a reel
+    r('rgba(60,30,20,.16)', x - 16, 122, 36, 4); r('#2a2233', x - 16, 68, 32, 56); r(x % 3 ? '#d1495b' : '#3b82d6', x - 13, 71, 26, 50); r('#fff', x - 4, 88, 3, 14); r('#fff', x - 1, 91, 3, 8); r('#fff', x + 2, 94, 3, 2); r('#fff', x - 10, 114, 14, 2)
+  }
+  const light = (x) => { r('#4a4358', x - 1, 90, 3, 34); r('#4a4358', x - 8, 123, 17, 3); r('#fff6d8', x - 11, 68, 23, 23); r('#e9d9b0', x - 6, 73, 13, 13) } // a ring light
+  if (team.includes('social')) { phone(70); light(130); phone(192); light(254); phone(314); shelf(94); shelf(188); shelf(188, 314) } else if (team.includes('tester')) { [70, 192, 314, 432].forEach(rack); shelf(188, 314); shelf(188, 70); shelf(188) } else {
     const taken = team.map((id) => seat(id, team)).filter((s) => s.x > 400).map((s) => s.y)
     if (!taken.includes(114)) shelf(94)
     if (!taken.includes(208)) shelf(188)
@@ -239,15 +247,23 @@ function drawDesk(c, a, id, t) {
   else if (id === 'operations') { r('#ffd968', x + 58, y - 4, 13, 4); r('#ffd968', x + 61, y - 7, 7, 3); r('#34243f', x + 60, y, 3, 1); r('#34243f', x + 66, y, 3, 1) }
   else if (id === 'marketer') { r('#ef7d32', x + 60, y - 7, 3, 6); r('#ffb27a', x + 63, y - 9, 5, 10); r('#34243f', x + 61, y - 1, 2, 3) }
   else if (id === 'planner') { r('#ffd968', x + 60, y - 10, 8, 7); r('#fff0c2', x + 62, y - 9, 3, 3); r('#9aa3b8', x + 62, y - 3, 4, 3) }
+  else if (id === 'answerer') { r('#fff', x + 58, y - 11, 12, 10); r('#fff', x + 61, y - 1, 3, 2); r('#b9603a', x + 62, y - 9, 4, 1); r('#b9603a', x + 65, y - 8, 1, 2); r('#b9603a', x + 63, y - 6, 2, 1); r('#b9603a', x + 63, y - 4, 2, 1) }
   else if (id === 'analyst') { r('#34243f', x + 56, y - 12, 16, 12); r('#fff', x + 57, y - 11, 14, 10); ['#2a78d6', '#e34948', '#2a78d6', '#2a78d6'].forEach((b, i) => r(b, x + 58 + i * 3, y - 3 - [3, 2, 5, 6][i], 2, [4, 3, 6, 7][i])) }
   else if (id === 'season') { r('#ffd968', x + 59, y - 8, 8, 8); r('#fff', x + 63, y - 4, 9, 5) }
   else if (id === 'voice') { r('#fff', x + 57, y - 9, 13, 8); r('#fff', x + 60, y - 1, 3, 2); r('#c94f7c', x + 60, y - 7, 7, 1); r('#c94f7c', x + 60, y - 4, 5, 1) }
+  else if (id === 'social') { r('#2a2233', x + 60, y - 11, 8, 13); r('#ef7d32', x + 61, y - 10, 6, 10); r('#fff', x + 63, y - 7, 2, 4); r('#fff', x + 65, y - 6, 1, 2) }
   else if (id === 'tester') { r('#fff', x + 58, y - 9, 11, 11); r('#2f9e63', x + 60, y - 7, 2, 2); r('#2f9e63', x + 60, y - 3, 2, 2); r('#9aa3b8', x + 63, y - 7, 5, 1); r('#9aa3b8', x + 63, y - 3, 5, 1) }
   else if (id === 'sector') { r('#3b82d6', x + 59, y - 9, 9, 9); r('#4fb56d', x + 61, y - 7, 4, 3); r('#4fb56d', x + 64, y - 3, 3, 2); r('#96602f', x + 62, y, 3, 2) }
   else { r('#fff', x + 61, y - 5, 6, 6); r('#d5dde6', x + 67, y - 4, 2, 3) }
 }
 
-export function createOffice(canvas, team, onFloor, sign = {}) {
+// One person's head and shoulders, for lists of the team.
+export function portrait(canvas, id) {
+  canvas.width = canvas.height = 26
+  canvas.getContext('2d').drawImage(sprite(id, 'stand', 0, false), -2, 1)
+}
+
+export function createOffice(canvas, team, onFloor, sign = {}, { breaks: mayRest = true } = {}) {
   canvas.width = W * K; canvas.height = H * K
   const c = canvas.getContext('2d')
   const room = makeCanvas(W * K, 2 * H * K), rc = room.getContext('2d')
@@ -337,7 +353,7 @@ export function createOffice(canvas, team, onFloor, sign = {}) {
   const sit = (a, s) => Object.assign(a, { away: true, spot: s, leave: 0, speech: '', until: 0 })
   function breaks(now) {
     const list = Object.values(agents)
-    if (still.matches || list.some((a) => a.state === 'working' || a.jobs.length)) { nextBreak = now + 5000; return }
+    if (!mayRest || still.matches || list.some((a) => a.state === 'working' || a.jobs.length)) { nextBreak = now + 5000; return }
     if (!chosen && list.filter((a) => a.py > H).length >= Math.min(3, list.length)) show('break')
     const desks = list.filter((a) => !a.away)
     if (now < nextBreak || desks.length < Math.min(2, list.length)) return

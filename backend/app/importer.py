@@ -73,8 +73,8 @@ def read_excel(data: bytes) -> pd.DataFrame:
         raise ImportProblem("This file could not be read as an Excel (.xlsx) file.") from e
 
 
-def convert(raw: pd.DataFrame, sector: str = "auto", least: int = 2) -> Imported:
-    """`least` is the fewest weeks accepted: one is enough when it is added to older figures."""
+def convert(raw: pd.DataFrame, sector: str = "auto", least: int = 2, business: str = "") -> Imported:
+    """`business` is the person's own word for what they do. `least` is the fewest weeks accepted: one is enough when it is added to older figures."""
     if raw.empty:
         raise ImportProblem("The file has no rows.")
     if len(raw) > MAX_ROWS:
@@ -92,17 +92,22 @@ def convert(raw: pd.DataFrame, sector: str = "auto", least: int = 2) -> Imported
     date, place = find(sectors.DATE), find(sectors.PLACE)
     item = find([preset["item"]] + sectors.ITEM)
     own_word = sector == "general"
+    if item is None and sector != "retail":  # any other word for what is counted: exhibit, pitch, animal
+        item = next((c for c in raw.columns if c not in (date, place) and _numbers(raw[c]).notna().mean() < 0.1 and raw[c].notna().mean() > 0.5
+                     and 1 <= raw[c].nunique() <= max(60, len(raw) // 3)), None)
+        own_word = item is not None
     if item is None and place is not None and sector in ("website", "general"):
         item, place, own_word = place, None, True  # visits by country: the country is what is compared
     wanted = _measures(raw, preset, find, used={date, place, item})
-    missing = [n for n, c in (("date", date), (preset["item"], item)) if c is None]
+    whole = item is None and bool(wanted) and sector != "retail"  # only a date and numbers: the business as one
+    missing = [n for n, c in (("date", date), (preset["item"], item or whole)) if not c]
     if not wanted:
         missing.append("quantity and revenue (or price)" if sector == "retail" else "a column of numbers to watch")
     if missing:
         raise ImportProblem(f"Missing column: {', '.join(missing)}. Found: {', '.join(map(str, raw.columns[:12]))}.")
 
     when, style = _dates(raw[date])
-    base = pd.DataFrame({"date": when, "product": raw[item].astype("string").str.strip().str.slice(0, 120),
+    base = pd.DataFrame({"date": when, "product": "Everything" if whole else raw[item].astype("string").str.strip().str.slice(0, 120),
                          "region": raw[place].astype("string").str.strip().str.slice(0, 80) if place is not None else "All"})
     notes, parts, kept = [f"Dates were read as {style}."], [], []
     problem = None
@@ -119,7 +124,7 @@ def convert(raw: pd.DataFrame, sector: str = "auto", least: int = 2) -> Imported
     if not kept:
         raise problem
 
-    profile = {"sector": sector, "label": preset["label"],
+    profile = {"sector": sector, "label": business or preset["label"],
                "item": sectors.tidy(item) if own_word else preset["item"],
                "place": sectors.tidy(place) if sector == "general" and place is not None else preset["place"], "measures": kept}
     return Imported(pd.concat(parts, ignore_index=True)[COLUMNS], profile, notes)

@@ -7,7 +7,7 @@ from fastapi import HTTPException, Request
 
 DEMO = os.environ.get("PUBLIC_DEMO") == "1"
 # These only work something out. Everything else that is not a GET is refused, including routes added later.
-ALLOWED = {"/analysis/check", "/analysis/decide", "/manager/report", "/analyst/report", "/quality/run"}
+ALLOWED = {"/analysis/check", "/analysis/decide", "/manager/report", "/analyst/report", "/quality/run", "/ask", "/data/business"}
 
 
 def read_only(request: Request):

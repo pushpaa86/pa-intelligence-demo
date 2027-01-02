@@ -100,6 +100,22 @@ class QualityReport(Base):
     report = Column(Text, nullable=False)  # JSON
 
 
+class Fault(Base):
+    """One way the app broke, and how often. Never the error's own words."""
+
+    __tablename__ = "faults"
+
+    id = Column(Integer, primary_key=True)
+    room = Column(String, nullable=False, index=True)
+    kind = Column(String, nullable=False)
+    place = Column(String, nullable=False)  # file and line
+    doing = Column(String, nullable=False)
+    first = Column(DateTime, nullable=False)  # London time
+    last = Column(DateTime, nullable=False)
+    times = Column(Integer, nullable=False, default=1)
+    seen = Column(Boolean, nullable=False, default=False)
+
+
 class DataVersion(Base):
     """One saved state of a room's figures, so any change can be undone."""
 
@@ -168,6 +184,39 @@ class Note(Base):
 
     key = Column(String, primary_key=True)
     value = Column(Text, nullable=False)
+
+
+class Post(Base):
+    """One reel, video or post, as the platform counted it on the day of the file."""
+
+    __tablename__ = "posts"
+
+    id = Column(Integer, primary_key=True)
+    room = Column(String, nullable=False, index=True)
+    platform = Column(String, nullable=False)
+    posted = Column(DateTime, nullable=False)
+    title = Column(Text, nullable=False, default="")
+    topic = Column(String, nullable=False, default="")
+    seconds = Column(Float)
+    views = Column(Float, nullable=False)
+    likes = Column(Float)
+    comments = Column(Float)
+    saves = Column(Float)
+    shares = Column(Float)
+    follows = Column(Float)
+    watched = Column(Float)  # average share of the video watched, in percent
+
+
+class PostFile(Base):
+    __tablename__ = "post_files"
+
+    id = Column(Integer, primary_key=True)
+    room = Column(String, nullable=False, index=True)
+    platform = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    sample = Column(Boolean, nullable=False, default=False)
+    counted = Column(DateTime, nullable=False)  # when the figures were taken
+    timed = Column(Boolean, nullable=False, default=True)  # False: the file has dates but no times
 
 
 class ReviewFile(Base):

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter
 from sqlalchemy import func
 
+from app import faults
 from app.agents import tester
 from app.db import AgentRun, LoadedData, QualityReport, SessionLocal, WeeklyRecord
 from app.rooms import ROOMS
@@ -33,12 +34,13 @@ def _history(session) -> list[dict]:
 def run_now() -> dict:
     now = datetime.now(LONDON).replace(tzinfo=None)
     session = SessionLocal()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
         failed = session.query(AgentRun).filter(AgentRun.status == "failed", AgentRun.agent != "tester",
                                                 AgentRun.room.in_(list(ROOMS)),
-                                                AgentRun.started >= now.replace(hour=0, minute=0, second=0, microsecond=0)).count()
+                                                AgentRun.started >= midnight).count()
         rooms = _real_rooms(session)
-        out = record("tester", f"Tested the team with {len(tester.CHECKS)} known answers", lambda: tester.run(rooms, failed, now.date(), last_backup()), at="quality")
+        out = record("tester", f"Tested the team with {len(tester.CHECKS)} known answers", lambda: tester.run(rooms, failed, now.date(), last_backup(), faults.since(midnight)), at="quality")
         session.add(QualityReport(made=now, report=json.dumps(out)))
         session.commit()
         return {**out, "when": now.isoformat(timespec="minutes"), "history": _history(session)}

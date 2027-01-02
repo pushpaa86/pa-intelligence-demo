@@ -3,8 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta name="description" content="A team of agents that reads weekly business figures, finds what changed, checks its own numbers and suggests one next step." />
+    <meta property="og:title" content="PA Intelligence: many numbers, one clear answer" />
+    <meta property="og:description" content="A team of agents that finds what changed in your weekly figures, checks its own work and suggests one next step." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://pa-intelligence.onrender.com/" />
+    <meta property="og:image" content="https://pa-intelligence.onrender.com/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>PA Intelligence</title>
+    <script>const first = '%VITE_SITE%' === '1' || location.hash === '#home' ? 'cream' : 'clay'; try { document.documentElement.dataset.colour = localStorage.getItem('colour') || first } catch { document.documentElement.dataset.colour = first }</script>
   </head>
   <body>
     <div id="root"></div>

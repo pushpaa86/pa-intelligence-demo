@@ -2,14 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AgentCard from './AgentCard.jsx'
 import DailyLog from './DailyLog.jsx'
 import DataBar from './DataBar.jsx'
+import Ask from './Ask.jsx'
 import ActionCard from './ActionCard.jsx'
 import People from './People.jsx'
+import Faults from './Faults.jsx'
+import Today from './Today.jsx'
 import QualityFloor from './QualityFloor.jsx'
 import Report from './Report.jsx'
 import ResearchFloor from './ResearchFloor.jsx'
+import SocialFloor from './SocialFloor.jsx'
 import Scene from './Scene.jsx'
 import WhatIf from './WhatIf.jsx'
 import Welcome from './Welcome.jsx'
+import Logo from './Logo.jsx'
 import { SeasonNote, SectorNote, VoiceNote } from './ResearchNotes.jsx'
 import { createOffice } from './officeScene.js'
 
@@ -62,6 +67,8 @@ function Chart({ series, m }) {
   )
 }
 
+const PAGES = [['today', 'Today'], ['ask', 'Ask'], ['team', 'Your team'], ['report', 'Report'], ['whatif', 'What if?'], ['data', 'Your data']]
+
 export default function App({ person, onSignOut }) {
   const [room, setRoom] = useState(() => {
     let last = 'practice'
@@ -80,31 +87,76 @@ export default function App({ person, onSignOut }) {
     setDemo(isDemo)
     if (!list.some((r) => r.key === room)) change(list[0].key) // a floor that is not in this building
   }
+  const [page, setPage] = useState(null) // which page of the app is open
+  const [ask, setAsk] = useState(null) // an item sent here from the Today page
+  const [question, setQuestion] = useState(null) // typed on the Today page
+  const support = ['research', 'quality'].includes(room)
+  const social = room === 'social'
+  const now = page ?? (demo ? 'team' : 'today')
+  const go = (key, to) => {
+    if (key && key !== room) change(key)
+    setPage(to)
+    window.scrollTo(0, 0)
+  }
   const shared = { callIn, running, setRunning, onRooms: known }
+  const office = { ...shared, page: now, onPage: (to) => go(null, to) }
   return (
-    <main>
-      {person && <p className="signed-in">Signed in as {person.name} <button onClick={onSignOut}>Sign out</button></p>}
-      <h1>PA Intelligence</h1>
-      <p className="sub">A team of agents finds what changed in your weekly figures, checks its own numbers and suggests one next step. You make the final decision.</p>
-      {demo && <Welcome />}
-      <nav className="rooms" aria-label="Floors">
-        {rooms.map((r) => (
-          <button key={r.key} aria-pressed={r.key === room} disabled={running} onClick={() => change(r.key)}>
-            <strong><b className="floor-number">{r.floor}</b>{r.name}</strong><span>{r.about}</span>
-          </button>
-        ))}
-      </nav>
-      {room === 'research'
-        ? <ResearchFloor {...shared} rooms={rooms} demo={demo} />
-        : room === 'quality'
-          ? <QualityFloor {...shared} />
-          : <Office key={room} room={room} demo={demo} {...shared} />}
-      {person?.role === 'owner' && <People callIn={callIn} rooms={rooms} me={person} />}
-    </main>
+    <>
+      <header className="top">
+        <div className="top-in">
+          <div className="top-row">
+            {demo ? <a className="home-link" href="#home" aria-label="PA Intelligence, front page"><Logo /></a> : <Logo />}
+            {rooms.length > 0 && !['today', 'team'].includes(now) && (
+              <select aria-label="Business or floor" value={room} disabled={running} onChange={(e) => change(e.target.value)}>
+                {rooms.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
+              </select>
+            )}
+            {person && <p className="who">{person.name} <button onClick={onSignOut}>Sign out</button></p>}
+          </div>
+          <nav className="tabs" aria-label="Pages">
+            {PAGES.filter(([key]) => !demo || key !== 'today').map(([key, name]) => (
+              <button key={key} aria-current={key === now ? 'page' : undefined} onClick={() => go(null, key)}>{name}</button>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main>
+        {demo && now === 'team' && <div className="view"><Welcome /></div>}
+        {rooms.length > 0 && !demo && <Faults callIn={callIn} room={room} canHide={person?.role !== 'viewer'} refresh={`${room}${running}`} />}
+        {rooms.length > 0 && !demo && (
+          <div className="view" hidden={now !== 'today'}>
+            <Today callIn={callIn} room={support || social ? rooms[0].key : room} rooms={rooms} running={running} shown={now === 'today'}
+              onGo={go} onAsk={(to, q) => { setQuestion({ room: to, q }); go(to, 'ask') }} onLook={(card) => { setAsk({ room: card.room, item: JSON.stringify([card.region, card.product]) }); go(card.room, 'team') }} />
+          </div>
+        )}
+        <div className="view" hidden={now !== 'team'}>
+          <h1>Your team</h1>
+          <p className="sub">They find what changed in your weekly figures, check their own numbers and suggest one next step. You make the final decision.</p>
+          <nav className="rooms" aria-label="Floors">
+            {rooms.map((r) => (
+              <button key={r.key} aria-pressed={r.key === room} disabled={running} onClick={() => change(r.key)}>
+                <strong><b className="floor-number">{r.floor}</b>{r.name}</strong><span>{r.about}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+        {support && ['ask', 'report', 'whatif', 'data'].includes(now) && <div className="view"><p className="empty">This floor helps the other teams, so it has no figures of its own. Please choose a business at the top.</p></div>}
+        {social && ['ask', 'report', 'whatif'].includes(now) && <div className="view"><p className="empty">Chitra works with posts, not weekly figures. Her findings are on <strong>Your team</strong>, and you add files on <strong>Your data</strong>.</p></div>}
+        <div className={support || social ? 'view' : undefined} hidden={(support && now !== 'team') || (social && !['team', 'data'].includes(now))}>
+          {room === 'research'
+            ? <ResearchFloor {...shared} rooms={rooms} demo={demo} />
+            : room === 'quality'
+              ? <QualityFloor {...shared} />
+              : social ? <SocialFloor {...shared} demo={demo} part={now} />
+              : <Office key={room} room={room} demo={demo} ask={ask?.room === room ? ask : null} onAsked={() => setAsk(null)} question={question?.room === room ? question.q : null} onQuestion={() => setQuestion(null)} onItem={(x) => { setAsk({ room, item: JSON.stringify([x.region, x.product]) }); go(null, 'team') }} {...office} />}
+        </div>
+        {person?.role === 'owner' && <div className="view" hidden={now !== 'data'}><People callIn={callIn} rooms={rooms} me={person} /></div>}
+      </main>
+    </>
   )
 }
 
-function Office({ room, demo, running, setRunning, onRooms }) {
+function Office({ room, demo, running, setRunning, onRooms, page, onPage, ask, onAsked, question, onQuestion, onItem }) {
   const call = useCallback((path, options) => callIn(room, path, options), [room])
   const canvas = useRef(null)
   const office = useRef(null)
@@ -126,7 +178,7 @@ function Office({ room, demo, running, setRunning, onRooms }) {
     call('/analysis/items').then(({ items }) => {
       const seen = items.map((r) => JSON.stringify([r.region, r.product]))
       setCombos(seen)
-      setTask(seen[0] ?? '')
+      setTask((t) => (seen.includes(t) ? t : seen[0] ?? ''))
     }).catch((e) => setError(e.message))
 
   useEffect(() => {
@@ -314,10 +366,19 @@ function Office({ room, demo, running, setRunning, onRooms }) {
     if (mine === asked.current) setNotes({ season, sector, voice })
   }
 
-  const runTask = () => {
-    const [region, product] = JSON.parse(task)
+  const runTask = (item = task) => {
+    const [region, product] = JSON.parse(item)
     return start(async (floor) => finish(floor, await solve(floor, region, product)))
   }
+
+  // Sent here from the Today page: start on that item as soon as the team is in the room.
+  useEffect(() => {
+    if (!ask || running || !info || !office.current || !combos.length) return
+    onAsked()
+    if (!combos.includes(ask.item)) return
+    setTask(ask.item)
+    runTask(ask.item)
+  }, [ask, info, combos, team]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const who = (id, fallback) => ({
     name: team[id] ? `${team[id].name}, ${team[id].title}` : fallback, role: team[id]?.job, ...agents[id],
@@ -327,8 +388,31 @@ function Office({ room, demo, running, setRunning, onRooms }) {
   const { manager, data, investigator, forecaster, checker, decision, marketer, operations } = agents
   return (
     <>
-      <DataBar demo={demo} call={call} busy={running} info={info} onChange={newData} />
+      <div className="view" hidden={page !== 'data'}>
+        <h1>Your data</h1>
+        <p className="sub">Add a new week, see earlier versions and keep a backup.</p>
+        <DataBar demo={demo} call={call} busy={running} info={info} onChange={newData} />
+      </div>
+      {error && <p className="error view" role="alert">{error}</p>}
 
+      <div className="view" hidden={page !== 'report'}>
+        {team.analyst && <Report person={team.analyst} state={agents.analyst} show={show} />}
+        {agents.analyst.status === 'idle' && <div className="card-buttons"><button className="primary" onClick={() => onPage('team')}>Go to your team</button></div>}
+      </div>
+
+      <div className="view" hidden={page !== 'ask'}>
+        {team.answerer && <Ask person={team.answerer} call={call} info={info} empty={empty && !info} running={running} office={office} Chart={Chart} first={question} onFirst={onQuestion}
+          onDone={() => setRuns((n) => n + 1)} onLook={onItem} onPage={onPage} />}
+      </div>
+
+      <div className="view" hidden={page !== 'whatif'}>
+        {team.planner && info && combos.length > 0
+          ? <WhatIf person={team.planner} state={agents.planner} call={call} info={info} combos={combos} picked={task} show={show} />
+          : <p className="empty">Add some figures first. Then you can ask what would happen if they changed.</p>}
+      </div>
+
+      <div className="view" hidden={page !== 'team'}>
+      {info && <p className="mode">Working on <strong>{info.name}</strong>{info.weeks && `, ${info.weeks} weeks`}. <button className="plain" onClick={() => onPage('data')}>Change the data</button></p>}
       <div className="controls">
         <button className="primary" onClick={review} disabled={running || !task || !info}>
           {running ? 'Agents working…' : "Start today's review"}
@@ -340,17 +424,14 @@ function Office({ room, demo, running, setRunning, onRooms }) {
             return <option key={c} value={c}>{label(p, r)}</option>
           })}
         </select>
-        <button onClick={runTask} disabled={running || !task || !info}>Give task</button>
+        <button onClick={() => runTask()} disabled={running || !task || !info}>Give task</button>
       </div>
 
-      {empty && !info && <p className="empty">This room has no figures yet. Upload a CSV or Excel file to start.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {empty && !info && <div className="empty"><p>This team has no figures yet.</p><button className="primary" onClick={() => onPage('data')}>Add a file</button></div>}
 
       <Scene canvas={canvas} office={office} view={floor} label="Virtual office." />
 
-      {team.analyst && <Report person={team.analyst} state={agents.analyst} show={show} />}
-
-      {team.planner && info && combos.length > 0 && <WhatIf person={team.planner} state={agents.planner} call={call} info={info} combos={combos} picked={task} show={show} />}
+      {agents.analyst.data && <div className="ready"><p><strong>The report is ready.</strong> {agents.analyst.data.headline}</p><button className="primary" onClick={() => onPage('report')}>Open the report</button></div>}
 
       <div className="cards">
         <AgentCard {...who('manager', 'Manager')}>
@@ -436,6 +517,7 @@ function Office({ room, demo, running, setRunning, onRooms }) {
       <DailyLog call={call} refresh={runs} />
 
       <p className="foot">Looks at the latest 12 weeks. Changes compare the average of the latest 4 weeks with the 4 weeks before (fewer if the history is short).</p>
+      </div>
     </>
   )
 }

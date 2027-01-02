@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import App from './App.jsx'
+import Logo from './Logo.jsx'
 
 async function ask(path, body) {
   const res = await fetch(`/api/auth/${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -36,7 +37,7 @@ function Form({ kind, onDone }) {
   }
   return (
     <main className="gate">
-      <h1>PA Intelligence</h1>
+      <Logo className="gate-logo" />
       <form onSubmit={send}>
         <h2>{f.title}</h2>
         <p>{f.text}</p>

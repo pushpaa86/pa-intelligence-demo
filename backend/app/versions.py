@@ -11,13 +11,14 @@ from datetime import date, datetime
 from sqlalchemy import Date, DateTime
 
 from app.auth import signature
-from app.db import AgentRun, DataVersion, Experiment, LoadedData, Note, Prediction, QualityReport, Review, ReviewFile, SessionLocal, WeeklyRecord, init_db
+from app.db import AgentRun, DataVersion, Experiment, LoadedData, Note, Post, PostFile, Prediction, QualityReport, Review, ReviewFile, SessionLocal, WeeklyRecord, init_db
 from app.rooms import ROOMS, room
 from app.team import LONDON
 
 KEEP = 12  # versions kept for each room
 FORMAT = "pa-intelligence-backup-1"
-TABLES = {t.__tablename__: t for t in (WeeklyRecord, LoadedData, Experiment, Review, ReviewFile, QualityReport, AgentRun, Prediction)}
+TABLES = {t.__tablename__: t for t in (WeeklyRecord, LoadedData, Experiment, Review, ReviewFile, QualityReport, AgentRun, Prediction, Post, PostFile)}
+LATER = {"posts", "post_files"}  # added after the first backups were made, so an older backup may not have them
 
 
 class CannotRestore(ValueError):
@@ -141,7 +142,7 @@ def restore(data: dict) -> dict:
     """Puts a backup in place of everything, all or nothing. Each floor's present figures
     are kept as a version first."""
     tables = data.get("tables") if isinstance(data, dict) else None
-    if not isinstance(tables, dict) or data.get("format") != FORMAT or set(tables) != set(TABLES):
+    if not isinstance(tables, dict) or data.get("format") != FORMAT or not set(TABLES) - LATER <= set(tables) <= set(TABLES):
         raise CannotRestore("This is not a PA Intelligence backup file.")
     from app.rooms import _current
     init_db()
@@ -162,8 +163,9 @@ def restore(data: dict) -> dict:
             finally:
                 _current.reset(token)
         for n, table in TABLES.items():
-            session.query(table).delete()
-            session.add_all(made[n])
+            if n in made:  # what an older backup never held is left alone
+                session.query(table).delete()
+                session.add_all(made[n])
         session.flush()
         for name in ROOMS:
             token = _current.set(name)

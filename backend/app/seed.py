@@ -1,10 +1,11 @@
 """The example files. `python -m app.seed` goes back to the made-up shop."""
 
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
-from app import reviews
+from app import posts, reviews
 from app.db import LoadedData, SessionLocal, init_db
 from app.demo import DEMO
 from app.importer import Imported, convert, read_csv, save
@@ -49,6 +50,12 @@ def sample_reviews() -> int:
     return reviews.save(read_csv(text), "Clothes shop reviews (public data)")
 
 
+def sample_posts() -> int:
+    """A made-up cooking page. Snack recipes do better in it on purpose; everything else is luck."""
+    text = (FOLDER / "sample_posts.csv").read_text(encoding="utf-8")
+    return posts.save(read_csv(text), "Cooking page (made up)", "Instagram", True, datetime(2026, 12, 14, 12))["posts"]
+
+
 def seed_if_empty():
     """Only rooms with no data, so restarting the app never wipes an upload."""
     init_db()
@@ -69,6 +76,12 @@ def seed_if_empty():
                     sample_reviews()
             finally:
                 _current.reset(token)
+    token = _current.set("social")
+    try:
+        if not posts.files() and (FOLDER / "sample_posts.csv").exists():
+            sample_posts()
+    finally:
+        _current.reset(token)
 
 
 if __name__ == "__main__":

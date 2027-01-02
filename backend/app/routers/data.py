@@ -1,13 +1,14 @@
 import base64
 import binascii
+import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, Field
 
 from app.growing import add
 from app.importer import ImportProblem, change, context, convert, read_csv, read_excel, save, status
-from app.sectors import PRESETS
+from app.sectors import PRESETS, nearest, template
 from app.soundness import look
 from app.seed import EXAMPLES, examples, seed
 
@@ -24,11 +25,33 @@ def options():
     return {"sectors": [{"key": k, "name": p["label"]} for k, p in PRESETS.items()], "examples": examples()}
 
 
+class BusinessIn(BaseModel):
+    business: str = Field(min_length=2, max_length=60)
+
+
+@router.post("/business")
+def business(body: BusinessIn):
+    """What the team would watch for a business in the person's own words. Nothing typed is kept."""
+    key = nearest(body.business)
+    if key == "social":
+        return {"sector": key, "label": "Instagram and YouTube", "item": "post", "place": "", "watch": ["Views", "Likes", "Saves", "New followers"], "known": True}
+    p = PRESETS[key]
+    return {"sector": key, "label": p["label"], "item": p["item"], "place": p["place"], "known": key != "general", "watch": [m["name"] for m in p["measures"]]}
+
+
+@router.get("/template/{sector}")
+def file_template(sector: str):
+    """A small file to type over."""
+    if sector not in PRESETS:
+        raise HTTPException(status_code=404, detail="There is no such sector.")
+    return Response(template(sector), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="weekly_figures_{sector}.csv"'})
+
+
 @router.get("/quality")
 def quality():
     """Dhara's look at whether the data can be trusted."""
     ctx = context()
-    return look(ctx["measure"], ctx["sample"] or not ctx["private"])
+    return look(ctx["measure"], ctx["sample"] or not ctx["private"], leave_out=ctx.get("leave_out"))
 
 
 class UploadIn(BaseModel):
@@ -36,6 +59,7 @@ class UploadIn(BaseModel):
     csv: str | None = None
     xlsx: str | None = None  # base64
     sector: str = "auto"
+    business: str = Field("", max_length=60)  # in their own words, when no sector fits
     private: bool = True
     add: bool = False  # add these weeks, instead of replacing everything
 
@@ -50,7 +74,8 @@ def upload(body: UploadIn):
             raw = read_csv(body.csv or "")
         if body.add:
             return {"notes": add(raw, body.name or "a file", body.private), **status()}
-        data = convert(raw, body.sector)
+        own = " ".join(re.findall(r"[\w&'.,()-]+", body.business))
+        data = convert(raw, body.sector, business=own)
     except (ImportProblem, binascii.Error) as e:
         raise HTTPException(status_code=422, detail=str(e))
     save(data, body.name or "Uploaded file", private=body.private)
