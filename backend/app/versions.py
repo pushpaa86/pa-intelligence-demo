@@ -11,14 +11,14 @@ from datetime import date, datetime
 from sqlalchemy import Date, DateTime
 
 from app.auth import signature
-from app.db import AgentRun, DataVersion, Experiment, LoadedData, Note, Post, PostFile, Prediction, QualityReport, Review, ReviewFile, SessionLocal, WeeklyRecord, init_db
+from app.db import AgentRun, DataVersion, Experiment, LoadedData, Note, Post, PostFile, Prediction, QualityReport, Review, ReviewFile, SessionLocal, SideFigure, WeeklyRecord, init_db
 from app.rooms import ROOMS, room
 from app.team import LONDON
 
 KEEP = 12  # versions kept for each room
 FORMAT = "pa-intelligence-backup-1"
-TABLES = {t.__tablename__: t for t in (WeeklyRecord, LoadedData, Experiment, Review, ReviewFile, QualityReport, AgentRun, Prediction, Post, PostFile)}
-LATER = {"posts", "post_files"}  # added after the first backups were made, so an older backup may not have them
+TABLES = {t.__tablename__: t for t in (WeeklyRecord, LoadedData, Experiment, Review, ReviewFile, QualityReport, AgentRun, Prediction, Post, PostFile, SideFigure)}
+LATER = {"posts", "post_files", "side_figures"}  # added after the first backups were made, so an older backup may not have them
 
 
 class CannotRestore(ValueError):

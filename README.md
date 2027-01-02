@@ -20,7 +20,10 @@ This project does the work of a first-line analyst, and one agent's only job is 
 2. **Netra**, the manager, checks every item and picks the one that matters most.
 3. **The team** finds where and when it changed, forecasts next week, checks the figures and recommends one step. The senior data analyst puts it on one page with four numbers and two charts, ready to save as a PDF.
 4. **The research floor** adds holidays, weather, official UK figures and customer reviews.
-5. **You decide.** The agents never act on their own.
+5. **The joined report** puts every source of one business side by side on the same weeks, in the five steps a customer takes, and looks for the first step that went wrong.
+6. **You decide.** The agents never act on their own.
+
+**Connections instead of files.** A Connect page covers company databases (PostgreSQL and MySQL, read-only weekly totals), Instagram, YouTube, Google reviews and Google Analytics. The database connection was tested with real PostgreSQL and MariaDB servers holding made-up data. The Google and Instagram ones were tested with made-up answers and still need registering before they work with real accounts. All are switched off in the live demo. See [docs/CONNECT.md](docs/CONNECT.md).
 
 ![The result of a review](docs/images/result.png)
 
@@ -59,7 +62,7 @@ Most agents use plain rules and statistics. Two of them (Anvesha and Nirnaya) ca
 
 ## How it is built
 
-- **Backend:** Python, FastAPI, pandas, NumPy, SQLAlchemy, SQLite
+- **Backend:** Python, FastAPI, pandas, NumPy, SQLAlchemy, SQLite, with read-only links to PostgreSQL and MySQL
 - **Frontend:** React, Vite, an office drawn in code on a canvas
 - **Tests:** pytest, run by GitHub Actions
 - **Demo:** one Docker service, read-only, with example data only

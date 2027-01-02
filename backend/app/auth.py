@@ -24,7 +24,7 @@ DAYS = 7
 LEAST = 10  # characters in a password
 TRIES, WINDOW = 5, timedelta(minutes=15)
 ROLES = ("owner", "editor", "viewer")
-OPEN = {"/", "/health", "/auth/me", "/auth/setup", "/auth/sign-in", "/auth/sign-out"}
+OPEN = {"/", "/health", "/auth/me", "/auth/setup", "/auth/sign-in", "/auth/sign-out", "/connect/callback"}
 OWNER_ONLY = ("/auth/people", "/history/backup", "/history/restore")
 SETUP_CODE = os.environ.get("SETUP_CODE") or secrets.token_hex(4)
 _DUMMY = "00" * 16 + "$" + "00" * 32

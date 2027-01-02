@@ -9,13 +9,14 @@ from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
 from app import auth as login
+from app import connect as links
 from app import shopify
 from app.agents.llm import has_key
-from app.demo import read_only
+from app.demo import DEMO, read_only
 from app.faults import note_crash
 from app.importer import NoData
 from app.rooms import RoomMiddleware
-from app.routers import analysis, analyst, ask, auth, data, history, manager, planner, quality, research, shop, social, specialists, team, today
+from app.routers import analysis, analyst, ask, auth, connect, data, history, manager, planner, quality, research, shop, social, specialists, team, today, whole
 from app.seed import seed_if_empty
 
 
@@ -25,9 +26,11 @@ async def lifespan(_app):
     if login.required():
         print(f"Sign-in is on. Setup code for the first owner: {login.SETUP_CODE}", flush=True)
     reading = asyncio.create_task(shopify.keep_reading()) if shopify.on() else None
+    linked = None if DEMO else asyncio.create_task(links.keep_reading())
     yield
-    if reading:
-        reading.cancel()
+    for job in (reading, linked):
+        if job:
+            job.cancel()
 
 
 app = FastAPI(
@@ -73,6 +76,8 @@ app.include_router(social.router)
 app.include_router(quality.router)
 app.include_router(today.router)
 app.include_router(shop.router)
+app.include_router(connect.router)
+app.include_router(whole.router)
 
 
 @app.get("/")

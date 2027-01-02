@@ -3,6 +3,7 @@ import AgentCard from './AgentCard.jsx'
 import DailyLog from './DailyLog.jsx'
 import DataBar from './DataBar.jsx'
 import Ask from './Ask.jsx'
+import Connect, { cameBack } from './Connect.jsx'
 import ActionCard from './ActionCard.jsx'
 import People from './People.jsx'
 import Faults from './Faults.jsx'
@@ -13,6 +14,7 @@ import ResearchFloor from './ResearchFloor.jsx'
 import SocialFloor from './SocialFloor.jsx'
 import Scene from './Scene.jsx'
 import WhatIf from './WhatIf.jsx'
+import Whole from './Whole.jsx'
 import Welcome from './Welcome.jsx'
 import Logo from './Logo.jsx'
 import { SeasonNote, SectorNote, VoiceNote } from './ResearchNotes.jsx'
@@ -67,7 +69,7 @@ function Chart({ series, m }) {
   )
 }
 
-const PAGES = [['today', 'Today'], ['ask', 'Ask'], ['team', 'Your team'], ['report', 'Report'], ['whatif', 'What if?'], ['data', 'Your data']]
+const PAGES = [['today', 'Today'], ['ask', 'Ask'], ['team', 'Your team'], ['report', 'Report'], ['whatif', 'What if?'], ['data', 'Your data'], ['connect', 'Connect']]
 
 export default function App({ person, onSignOut }) {
   const [room, setRoom] = useState(() => {
@@ -87,7 +89,9 @@ export default function App({ person, onSignOut }) {
     setDemo(isDemo)
     if (!list.some((r) => r.key === room)) change(list[0].key) // a floor that is not in this building
   }
-  const [page, setPage] = useState(null) // which page of the app is open
+  const [back, setBack] = useState(cameBack) // from signing in with Google or Instagram
+  const [page, setPage] = useState(back ? 'connect' : null) // which page of the app is open
+  const [fresh, setFresh] = useState(0) // a connection brought new figures, so the floors are read again
   const [ask, setAsk] = useState(null) // an item sent here from the Today page
   const [question, setQuestion] = useState(null) // typed on the Today page
   const support = ['research', 'quality'].includes(room)
@@ -142,13 +146,14 @@ export default function App({ person, onSignOut }) {
         </div>
         {support && ['ask', 'report', 'whatif', 'data'].includes(now) && <div className="view"><p className="empty">This floor helps the other teams, so it has no figures of its own. Please choose a business at the top.</p></div>}
         {social && ['ask', 'report', 'whatif'].includes(now) && <div className="view"><p className="empty">Chitra works with posts, not weekly figures. Her findings are on <strong>Your team</strong>, and you add files on <strong>Your data</strong>.</p></div>}
-        <div className={support || social ? 'view' : undefined} hidden={(support && now !== 'team') || (social && !['team', 'data'].includes(now))}>
+        {rooms.length > 0 && now === 'connect' && <div className="view"><Connect callIn={callIn} room={room} running={running} canChange={person?.role !== 'viewer'} back={back} onBack={() => setBack(null)} onChange={() => setFresh((n) => n + 1)} onPage={(to) => go(null, to)} /></div>}
+        <div key={fresh} className={support || social ? 'view' : undefined} hidden={(support && now !== 'team') || (social && !['team', 'data'].includes(now))}>
           {room === 'research'
             ? <ResearchFloor {...shared} rooms={rooms} demo={demo} />
             : room === 'quality'
               ? <QualityFloor {...shared} />
               : social ? <SocialFloor {...shared} demo={demo} part={now} />
-              : <Office key={room} room={room} demo={demo} ask={ask?.room === room ? ask : null} onAsked={() => setAsk(null)} question={question?.room === room ? question.q : null} onQuestion={() => setQuestion(null)} onItem={(x) => { setAsk({ room, item: JSON.stringify([x.region, x.product]) }); go(null, 'team') }} {...office} />}
+              : <Office key={room} room={room} demo={demo} canChange={person?.role !== 'viewer'} ask={ask?.room === room ? ask : null} onAsked={() => setAsk(null)} question={question?.room === room ? question.q : null} onQuestion={() => setQuestion(null)} onItem={(x) => { setAsk({ room, item: JSON.stringify([x.region, x.product]) }); go(null, 'team') }} {...office} />}
         </div>
         {person?.role === 'owner' && <div className="view" hidden={now !== 'data'}><People callIn={callIn} rooms={rooms} me={person} /></div>}
       </main>
@@ -156,7 +161,7 @@ export default function App({ person, onSignOut }) {
   )
 }
 
-function Office({ room, demo, running, setRunning, onRooms, page, onPage, ask, onAsked, question, onQuestion, onItem }) {
+function Office({ room, demo, canChange, running, setRunning, onRooms, page, onPage, ask, onAsked, question, onQuestion, onItem }) {
   const call = useCallback((path, options) => callIn(room, path, options), [room])
   const canvas = useRef(null)
   const office = useRef(null)
@@ -259,6 +264,7 @@ function Office({ room, demo, running, setRunning, onRooms, page, onPage, ask, o
   // Last of all, the analyst turns the checked work into one page.
   async function finish(floor, found = {}) {
     if (!team.analyst) return
+    call('/whole?log=true').catch(() => {}) // Netra's joined report. It is shown on the Report page, and never stops the review
     await floor.handOff('manager', 'analyst')
     await work('analyst', 'Finishing the report', () => 'Report is ready!', () => call('/analyst/report', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(found),
@@ -396,6 +402,7 @@ function Office({ room, demo, running, setRunning, onRooms, page, onPage, ask, o
       {error && <p className="error view" role="alert">{error}</p>}
 
       <div className="view" hidden={page !== 'report'}>
+        {page === 'report' && <Whole call={call} refresh={runs} demo={demo} canChange={canChange} onPage={onPage} />}
         {team.analyst && <Report person={team.analyst} state={agents.analyst} show={show} />}
         {agents.analyst.status === 'idle' && <div className="card-buttons"><button className="primary" onClick={() => onPage('team')}>Go to your team</button></div>}
       </div>

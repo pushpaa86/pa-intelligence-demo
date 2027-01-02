@@ -3,7 +3,7 @@ DATABASE_URL points to one (see docker-compose.yml)."""
 
 import os
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, Integer, String, Text, create_engine, inspect, text
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, Integer, String, Text, create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./pa_intelligence.db")
@@ -90,6 +90,7 @@ class Review(Base):
     room = Column(String, nullable=False, index=True)
     text = Column(Text, nullable=False)
     rating = Column(Float)  # out of 5, if the file had one
+    date = Column(Date)  # if the file had one
 
 
 class QualityReport(Base):
@@ -186,6 +187,37 @@ class Note(Base):
     value = Column(Text, nullable=False)
 
 
+class SideFigure(Base):
+    """A weekly total from a second source, such as website visits beside a taxi company's trips."""
+
+    __tablename__ = "side_figures"
+
+    room = Column(String, primary_key=True)
+    source = Column(String, primary_key=True)
+    measure = Column(String, primary_key=True)
+    week = Column(Date, primary_key=True)
+    value = Column(Float, nullable=False)
+
+
+class Connection(Base):
+    """A business's own account, connected by its owner. Never part of a backup."""
+
+    __tablename__ = "connections"
+
+    room = Column(String, primary_key=True)
+    provider = Column(String, primary_key=True)
+    ticket = Column(Text, nullable=False)  # the permission they gave, locked
+    made = Column(DateTime, nullable=False)  # London time
+    account = Column(String)  # the name shown on the screen
+    place = Column(String)  # which shop or website, when the account has several
+    places = Column(JSON)
+    last = Column(DateTime)  # last good reading
+    tried = Column(DateTime)
+    said = Column(Text)
+    problem = Column(Text)
+    alert = Column(Text)
+
+
 class Post(Base):
     """One reel, video or post, as the platform counted it on the day of the file."""
 
@@ -232,3 +264,5 @@ def init_db():
         for table in ("weekly_records", "agent_runs", "loaded_data"):
             if "room" not in {c["name"] for c in inspect(db).get_columns(table)}:
                 db.execute(text(f"ALTER TABLE {table} ADD COLUMN room VARCHAR NOT NULL DEFAULT 'practice'"))
+        if "date" not in {c["name"] for c in inspect(db).get_columns("reviews")}:
+            db.execute(text("ALTER TABLE reviews ADD COLUMN date DATE"))

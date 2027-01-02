@@ -9,7 +9,7 @@ pytest loads conftest.py before collecting test modules.
 
 import os
 
-for _k in ("SHOPIFY_SHOP", "SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET"):  # tests never touch a real shop
+for _k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "SHOPIFY_SHOP", "SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET"):  # tests never touch a real shop
     os.environ.pop(_k, None)
 import tempfile
 import pytest

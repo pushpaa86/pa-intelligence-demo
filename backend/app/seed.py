@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import posts, reviews
-from app.db import LoadedData, SessionLocal, init_db
+from app import posts, reviews, side
+from app.db import LoadedData, SessionLocal, WeeklyRecord, init_db
 from app.demo import DEMO
 from app.importer import Imported, convert, read_csv, save
 from app.rooms import _current
@@ -50,6 +50,16 @@ def sample_reviews() -> int:
     return reviews.save(read_csv(text), "Clothes shop reviews (public data)")
 
 
+def sample_visits() -> None:
+    """Made-up website visits beside the made-up taxi company, so the joined report has two sources to compare."""
+    session = SessionLocal()
+    try:
+        found = sorted(w for (w,) in session.query(WeeklyRecord.date).filter(WeeklyRecord.room == _current.get()).distinct())
+    finally:
+        session.close()
+    side.save("Website visits (made up)", {"visits": {w: 410.0 + (i * 37) % 23 for i, w in enumerate(found)}})
+
+
 def sample_posts() -> int:
     """A made-up cooking page. Snack recipes do better in it on purpose; everything else is luck."""
     text = (FOLDER / "sample_posts.csv").read_text(encoding="utf-8")
@@ -74,6 +84,8 @@ def seed_if_empty():
                 seed(which)
                 if name == "online":
                     sample_reviews()
+                if name == "taxi":
+                    sample_visits()
             finally:
                 _current.reset(token)
     token = _current.set("social")

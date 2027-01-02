@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from sqlalchemy import func
 
-from app import faults, shopify
+from app import connect, faults, shopify
 from app.agents.analyst import _headline, _tiny, _tone, totals
 from app.agents.manager import label, review
 from app.agents.tester import BACKUP_DAYS, OLD_DAYS
@@ -114,6 +114,7 @@ def page(allowed: set, now: datetime | None = None, office: bool = True) -> dict
     shop = shopify.status()
     if shop["on"] and shop["problem"] and shop["floor"] in allowed:
         needs.append({"rank": 3, "room": shop["floor"], "floor": ROOMS[shop["floor"]]["name"], "text": f"The shop could not be read. {shop['problem']}"})
+    needs += connect.needs(allowed)
     broken = sum(f["times"] for f in faults.unseen(allowed))
     if broken:
         needs.append({"rank": 0, "room": None, "floor": "The app", "text": f"The app hit a problem {'once' if broken == 1 else f'{broken} times'}. The details are at the top of the page."})

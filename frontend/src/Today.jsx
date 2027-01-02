@@ -73,7 +73,7 @@ export default function Today({ callIn, room, rooms, running, shown, onGo, onLoo
           <h1>{t.summary}</h1>
           <p>{main[0] ? `Start with ${main[0].floor}.` : 'No figure got clearly worse.'}</p>
         </div>
-        <button onClick={() => onGo(room, 'data')}>Add this week&apos;s file</button>
+        <button onClick={() => onGo(room, 'connect')}>Connect your business</button>
       </div>
       <section className="numbers" aria-label="Main numbers">
         {t.floors.map((f) => (
@@ -112,7 +112,7 @@ export default function Today({ callIn, room, rooms, running, shown, onGo, onLoo
               <ul className="todo">{todo.map((n) => (
                 <li key={n.floor + n.text}>
                   <div><strong>{n.floor}</strong><br />{plain(n.text)}</div>
-                  {(n.room || /backup/.test(n.text)) && <button disabled={running} onClick={() => onGo(n.room ?? t.floors[0].room, n.room === 'quality' ? 'team' : 'data')}>Open</button>}
+                  {(n.room || /backup/.test(n.text)) && <button disabled={running} onClick={() => onGo(n.room ?? t.floors[0].room, n.page ?? (n.room === 'quality' ? 'team' : 'data'))}>Open</button>}
                 </li>
               ))}</ul>
             </section>
