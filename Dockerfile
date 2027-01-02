@@ -12,7 +12,7 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 # Only made-up and public files.
-COPY data/online_retail_weekly_shop.csv data/sample_sales.csv data/sample_transport.csv data/sample_hospital.csv data/sample_website.csv data/sample_reviews.csv ../data/
+COPY data/online_retail_weekly_shop.csv data/sample_sales.csv data/sample_transport.csv data/sample_hospital.csv data/sample_website.csv data/sample_reviews.csv data/sample_posts.csv ../data/
 COPY --from=website /site/dist ../frontend/dist
 RUN useradd -m demo && chown -R demo /srv/backend
 USER demo
