@@ -6,3 +6,4 @@
   Changes made: last 26 full weeks, 40 best-selling products, returns subtracted, countries grouped into UK and Other countries, daily totals, customer and invoice numbers removed.
 - `sample_transport.csv`, `sample_hospital.csv`, `sample_website.csv`: made up.
 - `sample_reviews.csv`: 300 real, public clothes shop reviews (Women's E-Commerce Clothing Reviews), without customer details. See `docs/REVIEW_TEST.md`.
+- `sample_orders.csv`: made up by `scripts/make_sample_orders.py`. A gift shop with 420 customers. Mugs and tea are bought together on purpose.

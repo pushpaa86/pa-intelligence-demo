@@ -3,6 +3,7 @@ import AgentCard from './AgentCard.jsx'
 import DailyLog from './DailyLog.jsx'
 import DataBar from './DataBar.jsx'
 import Ask from './Ask.jsx'
+import Customers from './Customers.jsx'
 import Connect, { cameBack } from './Connect.jsx'
 import ActionCard from './ActionCard.jsx'
 import People from './People.jsx'
@@ -69,7 +70,7 @@ function Chart({ series, m }) {
   )
 }
 
-const PAGES = [['today', 'Today'], ['ask', 'Ask'], ['team', 'Your team'], ['report', 'Report'], ['whatif', 'What if?'], ['data', 'Your data'], ['connect', 'Connect']]
+const PAGES = [['today', 'Today'], ['ask', 'Ask'], ['team', 'Your team'], ['report', 'Report'], ['whatif', 'What if?'], ['customers', 'Customers'], ['data', 'Your data'], ['connect', 'Connect']]
 
 export default function App({ person, onSignOut }) {
   const [room, setRoom] = useState(() => {
@@ -144,8 +145,8 @@ export default function App({ person, onSignOut }) {
             ))}
           </nav>
         </div>
-        {support && ['ask', 'report', 'whatif', 'data'].includes(now) && <div className="view"><p className="empty">This floor helps the other teams, so it has no figures of its own. Please choose a business at the top.</p></div>}
-        {social && ['ask', 'report', 'whatif'].includes(now) && <div className="view"><p className="empty">Chitra works with posts, not weekly figures. Her findings are on <strong>Your team</strong>, and you add files on <strong>Your data</strong>.</p></div>}
+        {support && ['ask', 'report', 'whatif', 'customers', 'data'].includes(now) && <div className="view"><p className="empty">This floor helps the other teams, so it has no figures of its own. Please choose a business at the top.</p></div>}
+        {social && ['ask', 'report', 'whatif', 'customers'].includes(now) && <div className="view"><p className="empty">Chitra works with posts, not weekly figures. Her findings are on <strong>Your team</strong>, and you add files on <strong>Your data</strong>.</p></div>}
         {rooms.length > 0 && now === 'connect' && <div className="view"><Connect callIn={callIn} room={room} running={running} canChange={person?.role !== 'viewer'} back={back} onBack={() => setBack(null)} onChange={() => setFresh((n) => n + 1)} onPage={(to) => go(null, to)} /></div>}
         <div key={fresh} className={support || social ? 'view' : undefined} hidden={(support && now !== 'team') || (social && !['team', 'data'].includes(now))}>
           {room === 'research'
@@ -417,6 +418,8 @@ function Office({ room, demo, canChange, running, setRunning, onRooms, page, onP
           ? <WhatIf person={team.planner} state={agents.planner} call={call} info={info} combos={combos} picked={task} show={show} />
           : <p className="empty">Add some figures first. Then you can ask what would happen if they changed.</p>}
       </div>
+
+      {page === 'customers' && <div className="view"><Customers call={call} room={room} demo={demo} running={running} canChange={canChange} /></div>}
 
       <div className="view" hidden={page !== 'team'}>
       {info && <p className="mode">Working on <strong>{info.name}</strong>{info.weeks && `, ${info.weeks} weeks`}. <button className="plain" onClick={() => onPage('data')}>Change the data</button></p>}

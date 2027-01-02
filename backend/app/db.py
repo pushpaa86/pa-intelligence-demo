@@ -187,6 +187,18 @@ class Note(Base):
     value = Column(Text, nullable=False)
 
 
+class CustomerStudy(Base):
+    """What the orders file said about customers as groups. No names, and not the file."""
+
+    __tablename__ = "customer_studies"
+
+    room = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    sample = Column(Boolean, nullable=False, default=False)
+    made = Column(DateTime, nullable=False)  # London time
+    report = Column(Text, nullable=False)  # JSON
+
+
 class SideFigure(Base):
     """A weekly total from a second source, such as website visits beside a taxi company's trips."""
 

@@ -21,7 +21,8 @@ This project does the work of a first-line analyst, and one agent's only job is 
 3. **The team** finds where and when it changed, forecasts next week, checks the figures and recommends one step. The senior data analyst puts it on one page with four numbers and two charts, ready to save as a PDF.
 4. **The research floor** adds holidays, weather, official UK figures and customer reviews.
 5. **The joined report** puts every source of one business side by side on the same weeks, in the five steps a customer takes, and looks for the first step that went wrong.
-6. **You decide.** The agents never act on their own.
+6. **The Customers page** shows who buys again, who is slipping away and what sells together, from a file of orders. Names are not kept.
+7. **You decide.** The agents never act on their own.
 
 **Connections instead of files.** A Connect page covers company databases (PostgreSQL and MySQL, read-only weekly totals), Instagram, YouTube, Google reviews and Google Analytics. The database connection was tested with real PostgreSQL and MariaDB servers holding made-up data. The Google and Instagram ones were tested with made-up answers and still need registering before they work with real accounts. All are switched off in the live demo. See [docs/CONNECT.md](docs/CONNECT.md).
 
@@ -33,6 +34,7 @@ This project does the work of a first-line analyst, and one agent's only job is 
 |---|---|---|
 | Does choosing a forecast method for each business help? | Typical miss 22% smaller than a straight line, across 647 real weekly series in 14 groups | [Forecast test](docs/FORECAST_TEST.md) |
 | Can it read reviews from a kind of business it has never seen? | Right on 83% of reviews on average, from 73% (airports) to 90% (electronics) | [Review test](docs/REVIEW_TEST.md) |
+| Do the customer groups mean anything? | At six past dates in a real shop's orders, the group order held every time: regulars bought again most (64 to 73%), one-time buyers least (16 to 25%) | [Customer test](docs/CUSTOMER_TEST.md) |
 | Does the code work? | Automatic tests run on every change, and an agent tests the others each day | `backend/tests` |
 
 ![The quality floor](docs/images/quality.png)

@@ -16,7 +16,7 @@ from app.demo import DEMO, read_only
 from app.faults import note_crash
 from app.importer import NoData
 from app.rooms import RoomMiddleware
-from app.routers import analysis, analyst, ask, auth, connect, data, history, manager, planner, quality, research, shop, social, specialists, team, today, whole
+from app.routers import analysis, analyst, ask, auth, connect, customers, data, history, manager, planner, quality, research, shop, social, specialists, team, today, whole
 from app.seed import seed_if_empty
 
 
@@ -78,6 +78,7 @@ app.include_router(today.router)
 app.include_router(shop.router)
 app.include_router(connect.router)
 app.include_router(whole.router)
+app.include_router(customers.router)
 
 
 @app.get("/")

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import posts, reviews, side
+from app import orders, posts, reviews, side
 from app.db import LoadedData, SessionLocal, WeeklyRecord, init_db
 from app.demo import DEMO
 from app.importer import Imported, convert, read_csv, save
@@ -50,6 +50,11 @@ def sample_reviews() -> int:
     return reviews.save(read_csv(text), "Clothes shop reviews (public data)")
 
 
+def sample_orders() -> None:
+    """A made-up gift shop's orders. Mugs and tea are bought together on purpose, and some customers drift away."""
+    orders.save(read_csv((FOLDER / "sample_orders.csv").read_text(encoding="utf-8")), "Gift shop orders (made up)", True)
+
+
 def sample_visits() -> None:
     """Made-up website visits beside the made-up taxi company, so the joined report has two sources to compare."""
     session = SessionLocal()
@@ -84,6 +89,8 @@ def seed_if_empty():
                 seed(which)
                 if name == "online":
                     sample_reviews()
+                if name == "shop" and DEMO:
+                    sample_orders()
                 if name == "taxi":
                     sample_visits()
             finally:
